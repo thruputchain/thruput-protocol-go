@@ -1,11 +1,11 @@
 package proto
 
-const ProtocolGitCommit string = "5338b5093317bccb2fe655d1a0ca2fe1c5c7de46"
+const ProtocolGitCommit string = "ef198c85e914813869fda09472a54b1f8085bbf3"
 
 // hogProtocol is the token peers exchange to check they share a protocol
 // revision. build.sh emits it at its final width, so this conversion cannot
 // fail.
-var hogProtocol = ProtocolCommit([]byte("hogp/5338b5093317bcc"))
+var hogProtocol = ProtocolCommit([]byte("hogp/ef198c85e914813"))
 
 // HogProtocol returns the token peers exchange to check they share a protocol
 // revision, in the fixed-width form the wire carries. Callers needing text
