@@ -2467,13 +2467,22 @@ type BlockAnchor struct {
 	_u interface{}
 }
 
+/// Maximum size of a PaginationCursor, in bytes.  Cursors are
+/// server-authored and encode far below this; servers must never emit
+/// a longer one.
+const KMaxPaginationCursorBytes = 256
+
 /// Opaque pagination cursor authored by the server.  Clients pass
 /// back whatever they received in the previous response's `cursor`
 /// field to continue pagination.  The encoding is a server-side
 /// implementation detail and may change between versions; it begins
 /// with a server-defined version word so stale cursors fail cleanly
 /// rather than being silently misinterpreted.
-type PaginationCursor = []byte
+///
+/// Bounded at the wire by kMaxPaginationCursorBytes, so an oversized
+/// cursor is rejected during XDR deserialization, before an owning
+/// buffer is materialized.
+type PaginationCursor = []byte // bound KMaxPaginationCursorBytes
 
 /// A sequence of XDR-encoded items, cut into segments that can be encoded,
 /// decoded and hashed in parallel.
@@ -19688,7 +19697,7 @@ type XdrType_PaginationCursor struct {
 	XdrVecOpaque
 }
 func XDR_PaginationCursor(v *PaginationCursor) XdrType_PaginationCursor {
-	return XdrType_PaginationCursor{XdrVecOpaque{v, 0xffffffff}}
+	return XdrType_PaginationCursor{XdrVecOpaque{v, KMaxPaginationCursorBytes}}
 }
 func (XdrType_PaginationCursor) XdrTypeName() string { return "PaginationCursor" }
 func (v XdrType_PaginationCursor) XdrUnwrap() XdrType { return v.XdrVecOpaque }
