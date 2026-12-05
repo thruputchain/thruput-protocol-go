@@ -706,7 +706,7 @@ type Rv32ArtifactExtensions = []Rv32ArtifactExtension
 
 /// The body of a `kRv32ExtensionContractSpec` extension.
 type Rv32ContractSpecExtension struct {
-	/// Schema of `spec`. 1: `spec` is an XDR `ContractSpec` (contract_spec.x).
+	/// Schema of `spec`. 2: `spec` is an XDR `ContractSpec` (contract_spec.x).
 	Schema_version uint32
 	Spec []byte
 }
