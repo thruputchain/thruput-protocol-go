@@ -4272,6 +4272,8 @@ type Protocol = uint32
 
 /// uint64_t, Unix time as nanoseconds elapsed since
 /// January 1, 1970 UTC
+// The Rust bindings keep the integer private, so that code states the unit
+// of any number it converts to or from one of these.
 type TimePoint = uint64
 
 /// uint64_t, a length of time in nanoseconds: the difference between
