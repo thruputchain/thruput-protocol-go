@@ -2440,30 +2440,25 @@ type Operator1 interface {
 	Operator_status(context.Context, ) (OperatorStatus, error)
 }
 
-/// Max payload bytes of one outbound message.
-const KMaxOutboundMessageLen = 256
+/// The 32 bytes a contract passes to OutboundQueueInsert to identify one
+/// outbound message. The chain does not interpret them.
+type OutboundMessageId = [32]byte
 
-// #[rust(newtype)]
-type OutboundMessagePayload = []byte // bound KMaxOutboundMessageLen
-
-/// One outbound message, stored in the block's merkle-patricia trie of
-/// outbound messages. This is the plain trie, not the prefix trie the events
-/// use:
-///
-/// - key: the leading `sender`, `tx_hash` and `nonce` of
-///   XDR(OutboundMessage);
-/// - value: the remainder, XDR of `payload`.
+/// One insert into the outbound queue, and one leaf of the block's tree of
+/// outbound messages (see [`OutboundHash`]).
 type OutboundMessage struct {
 	/// The contract that called OutboundQueueInsert.
 	Sender ContractAddress
-	/// The transaction that inserted it.
-	Tx_hash TransactionHash
-	/// Its position among that transaction's inserts that commit, from 0.
-	Nonce uint32
-	Payload OutboundMessagePayload
+	Message_id OutboundMessageId
 }
 
-/// Root of a block's trie of outbound messages.
+/// Root of a block's Merkle tree of outbound messages. Its leaves are the
+/// block's inserts that commit, sorted by `sender`, then `message_id`, so
+/// their order does not depend on the order in which transactions ran. A
+/// sender that inserts the same `message_id` k times has k adjacent, identical
+/// leaves.
+///
+/// Not specified here: the tree's node and proof format.
 type OutboundHash = SHA256Hash
 
 /// Direction to walk a paginated stream.
@@ -19597,14 +19592,14 @@ func (c Operator1_Client) Operator_status(ctx context.Context, ) (r OperatorStat
 	}
 	return *proc.Res, nil
 }
-type XdrType_OutboundMessagePayload struct {
-	XdrVecOpaque
+type XdrType_OutboundMessageId struct {
+	*_XdrArray_32_opaque
 }
-func XDR_OutboundMessagePayload(v *OutboundMessagePayload) XdrType_OutboundMessagePayload {
-	return XdrType_OutboundMessagePayload{XdrVecOpaque{v, KMaxOutboundMessageLen}}
+func XDR_OutboundMessageId(v *OutboundMessageId) XdrType_OutboundMessageId {
+	return XdrType_OutboundMessageId{(*_XdrArray_32_opaque)(v)}
 }
-func (XdrType_OutboundMessagePayload) XdrTypeName() string { return "OutboundMessagePayload" }
-func (v XdrType_OutboundMessagePayload) XdrUnwrap() XdrType { return v.XdrVecOpaque }
+func (XdrType_OutboundMessageId) XdrTypeName() string { return "OutboundMessageId" }
+func (v XdrType_OutboundMessageId) XdrUnwrap() XdrType { return v._XdrArray_32_opaque }
 type XdrType_OutboundMessage = *OutboundMessage
 func (v *OutboundMessage) XdrPointer() interface{} { return v }
 func (OutboundMessage) XdrTypeName() string { return "OutboundMessage" }
@@ -19615,9 +19610,7 @@ func (v *OutboundMessage) XdrRecurse(x XDR, name string) {
 		name = x.Sprintf("%s.", name)
 	}
 	x.Marshal(x.Sprintf("%ssender", name), XDR_ContractAddress(&v.Sender))
-	x.Marshal(x.Sprintf("%stx_hash", name), XDR_TransactionHash(&v.Tx_hash))
-	x.Marshal(x.Sprintf("%snonce", name), XDR_uint32(&v.Nonce))
-	x.Marshal(x.Sprintf("%spayload", name), XDR_OutboundMessagePayload(&v.Payload))
+	x.Marshal(x.Sprintf("%smessage_id", name), XDR_OutboundMessageId(&v.Message_id))
 }
 func XDR_OutboundMessage(v *OutboundMessage) *OutboundMessage { return v }
 type XdrType_OutboundHash struct {
