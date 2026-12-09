@@ -18430,9 +18430,10 @@ func (u *ConfigParam) Max_contract_size_bytes() *uint32 {
 }
 /// Storage savepoints one transaction may hold at once: one per successful
 /// `TryInvoke` whose writes are still held (finished siblings included),
-/// plus the one the root commit takes. A `TryInvoke` whose child would go
-/// past the limit still runs, then fails deterministically, as one that
-/// loses a lock conflict does, and its writes are discarded.
+/// plus the one the root commit takes. The proposer's storage refuses a
+/// `TryInvoke` whose child would go past the limit: the child still runs,
+/// then fails as one that loses a lock conflict does, and its writes are
+/// discarded. Validators replay that outcome rather than check the limit.
 /// 1024 is the value in force for a configuration that does not state
 /// one.
 ///
