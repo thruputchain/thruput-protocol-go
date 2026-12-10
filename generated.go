@@ -2755,10 +2755,40 @@ type RetrocausalQueueInsertDelta struct {
 	Added_entries []QueueEntry // bound KRetrocausalQueueBlockEntriesMaxLen
 }
 
+// How an RCQ delta consumes. kRcqNoConsume and kRcqConsume encode exactly like
+// an absent and a present RetrocausalQueueConsumeDelta pointer.
+//
+// The replace statuses are for a transaction that deleted or overwrote the
+// key before using it as a queue: the queue starts empty and every entry of a
+// committed queue at the key is consumed. The executor leaves that consume to
+// HogDb, which knows the committed queue, so a replace names no past-block
+// position. kRcqReplace makes the delta the block's consumer only when the
+// committed queue still has live entries; kRcqReplaceConsume always does, and
+// carries the current-block entries consumed (as current_block_consumed).
+type RetrocausalQueueConsumeStatus int32
+const (
+	KRcqNoConsume RetrocausalQueueConsumeStatus = 0
+	KRcqConsume RetrocausalQueueConsumeStatus = 1
+	KRcqReplace RetrocausalQueueConsumeStatus = 2
+	KRcqReplaceConsume RetrocausalQueueConsumeStatus = 3
+)
+
+type RetrocausalQueueConsume struct {
+	// The union discriminant Status selects among the following arms:
+	//   KRcqNoConsume, KRcqReplace:
+	//      void
+	//   KRcqConsume:
+	//      Delta() *RetrocausalQueueConsumeDelta
+	//   KRcqReplaceConsume:
+	//      Current_block_consumed() *[]QueueEntry // bound KRetrocausalQueueBlockEntriesMaxLen
+	Status RetrocausalQueueConsumeStatus
+	_u interface{}
+}
+
 type RetrocausalQueueDelta struct {
-	// set to null if no entries are consumed.
 	// This version of the retrocausal queue is single-consumer multi-producer.
-	Consume *RetrocausalQueueConsumeDelta
+	// The status is inline; the consume delta itself is boxed.
+	Consume RetrocausalQueueConsume
 	Insert RetrocausalQueueInsertDelta
 	// Concurrent entries observed (e.g. via peek) but not consumed.
 	// The db validates that each entry was actually inserted by a concurrent
@@ -20690,77 +20720,150 @@ func (v *RetrocausalQueueInsertDelta) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%sadded_entries", name), (*_XdrVec_250_QueueEntry)(&v.Added_entries))
 }
 func XDR_RetrocausalQueueInsertDelta(v *RetrocausalQueueInsertDelta) *RetrocausalQueueInsertDelta { return v }
-type _XdrPtr_RetrocausalQueueConsumeDelta struct {
-	p **RetrocausalQueueConsumeDelta
+var _XdrNames_RetrocausalQueueConsumeStatus = map[int32]string{
+	int32(KRcqNoConsume): "kRcqNoConsume",
+	int32(KRcqConsume): "kRcqConsume",
+	int32(KRcqReplace): "kRcqReplace",
+	int32(KRcqReplaceConsume): "kRcqReplaceConsume",
 }
-type _ptrflag_RetrocausalQueueConsumeDelta _XdrPtr_RetrocausalQueueConsumeDelta
-func (v _ptrflag_RetrocausalQueueConsumeDelta) String() string {
-	if *v.p == nil {
-		return "nil"
+var _XdrValues_RetrocausalQueueConsumeStatus = map[string]int32{
+	"kRcqNoConsume": int32(KRcqNoConsume),
+	"kRcqConsume": int32(KRcqConsume),
+	"kRcqReplace": int32(KRcqReplace),
+	"kRcqReplaceConsume": int32(KRcqReplaceConsume),
+}
+func (RetrocausalQueueConsumeStatus) XdrEnumNames() map[int32]string {
+	return _XdrNames_RetrocausalQueueConsumeStatus
+}
+func (v RetrocausalQueueConsumeStatus) String() string {
+	if s, ok := _XdrNames_RetrocausalQueueConsumeStatus[int32(v)]; ok {
+		return s
 	}
-	return "non-nil"
+	return fmt.Sprintf("RetrocausalQueueConsumeStatus#%d", v)
 }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) Scan(ss fmt.ScanState, r rune) error {
-	tok, err := ss.Token(true, func(c rune) bool {
-		return c == '-' || (c >= 'a' && c <= 'z')
-	})
-	if err != nil {
+func (v *RetrocausalQueueConsumeStatus) Scan(ss fmt.ScanState, _ rune) error {
+	if tok, err := ss.Token(true, XdrSymChar); err != nil {
 		return err
+	} else {
+		stok := string(tok)
+		if val, ok := _XdrValues_RetrocausalQueueConsumeStatus[stok]; ok {
+			*v = RetrocausalQueueConsumeStatus(val)
+			return nil
+		} else if stok == "RetrocausalQueueConsumeStatus" {
+			if n, err := fmt.Fscanf(ss, "#%d", (*int32)(v));
+				n == 1 && err == nil {
+				return nil
+			}
+		}
+		return XdrError(fmt.Sprintf("%s is not a valid RetrocausalQueueConsumeStatus.", stok))
 	}
-	switch string(tok) {
-	case "nil":
-		v.SetU32(0)
-	case "non-nil":
-		v.SetU32(1)
+}
+func (v RetrocausalQueueConsumeStatus) GetU32() uint32 { return uint32(v) }
+func (v *RetrocausalQueueConsumeStatus) SetU32(n uint32) { *v = RetrocausalQueueConsumeStatus(n) }
+func (v *RetrocausalQueueConsumeStatus) XdrPointer() interface{} { return v }
+func (RetrocausalQueueConsumeStatus) XdrTypeName() string { return "RetrocausalQueueConsumeStatus" }
+func (v RetrocausalQueueConsumeStatus) XdrValue() interface{} { return v }
+func (v *RetrocausalQueueConsumeStatus) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_RetrocausalQueueConsumeStatus = *RetrocausalQueueConsumeStatus
+func XDR_RetrocausalQueueConsumeStatus(v *RetrocausalQueueConsumeStatus) *RetrocausalQueueConsumeStatus { return v }
+var _XdrTags_RetrocausalQueueConsume = map[int32]bool{
+	XdrToI32(KRcqNoConsume): true,
+	XdrToI32(KRcqReplace): true,
+	XdrToI32(KRcqConsume): true,
+	XdrToI32(KRcqReplaceConsume): true,
+}
+func (_ RetrocausalQueueConsume) XdrValidTags() map[int32]bool {
+	return _XdrTags_RetrocausalQueueConsume
+}
+// #[cpp(box)]
+func (u *RetrocausalQueueConsume) Delta() *RetrocausalQueueConsumeDelta {
+	switch u.Status {
+	case KRcqConsume:
+		if v, ok := u._u.(*RetrocausalQueueConsumeDelta); ok {
+			return v
+		} else {
+			var zero RetrocausalQueueConsumeDelta
+			u._u = &zero
+			return &zero
+		}
 	default:
-		return XdrError("RetrocausalQueueConsumeDelta flag should be \"nil\" or \"non-nil\"")
+		XdrPanic("RetrocausalQueueConsume.Delta accessed when Status == %v", u.Status)
+		return nil
+	}
+}
+func (u *RetrocausalQueueConsume) Current_block_consumed() *[]QueueEntry {
+	switch u.Status {
+	case KRcqReplaceConsume:
+		if v, ok := u._u.(*[]QueueEntry); ok {
+			return v
+		} else {
+			var zero []QueueEntry
+			u._u = &zero
+			return &zero
+		}
+	default:
+		XdrPanic("RetrocausalQueueConsume.Current_block_consumed accessed when Status == %v", u.Status)
+		return nil
+	}
+}
+func (u RetrocausalQueueConsume) XdrValid() bool {
+	switch u.Status {
+	case KRcqNoConsume, KRcqReplace,KRcqConsume,KRcqReplaceConsume:
+		return true
+	}
+	return false
+}
+func (u *RetrocausalQueueConsume) XdrUnionTag() XdrNum32 {
+	return XDR_RetrocausalQueueConsumeStatus(&u.Status)
+}
+func (u *RetrocausalQueueConsume) XdrUnionTagName() string {
+	return "Status"
+}
+func (u *RetrocausalQueueConsume) XdrUnionBody() XdrType {
+	switch u.Status {
+	case KRcqNoConsume, KRcqReplace:
+		return nil
+	case KRcqConsume:
+		return XDR_RetrocausalQueueConsumeDelta(u.Delta())
+	case KRcqReplaceConsume:
+		return (*_XdrVec_250_QueueEntry)(u.Current_block_consumed())
 	}
 	return nil
 }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) GetU32() uint32 {
-	if *v.p == nil {
-		return 0
+func (u *RetrocausalQueueConsume) XdrUnionBodyName() string {
+	switch u.Status {
+	case KRcqNoConsume, KRcqReplace:
+		return ""
+	case KRcqConsume:
+		return "Delta"
+	case KRcqReplaceConsume:
+		return "Current_block_consumed"
 	}
-	return 1
+	return ""
 }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) SetU32(nv uint32) {
-	switch nv {
-	case 0:
-		*v.p = nil
-	case 1:
-		if *v.p == nil {
-			*v.p = new(RetrocausalQueueConsumeDelta)
-		}
-	default:
-		XdrPanic("*RetrocausalQueueConsumeDelta present flag value %d should be 0 or 1", nv)
+type XdrType_RetrocausalQueueConsume = *RetrocausalQueueConsume
+func (v *RetrocausalQueueConsume) XdrPointer() interface{} { return v }
+func (RetrocausalQueueConsume) XdrTypeName() string { return "RetrocausalQueueConsume" }
+func (v RetrocausalQueueConsume) XdrValue() interface{} { return v }
+func (v *RetrocausalQueueConsume) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (u *RetrocausalQueueConsume) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
 	}
-}
-func (_ptrflag_RetrocausalQueueConsumeDelta) XdrTypeName() string { return "RetrocausalQueueConsumeDelta?" }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) XdrPointer() interface{} { return nil }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) XdrValue() interface{} { return v.GetU32() != 0 }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _ptrflag_RetrocausalQueueConsumeDelta) XdrBound() uint32 { return 1 }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) GetPresent() bool { return *v.p != nil }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) SetPresent(present bool) {
-	if !present {
-		*v.p = nil
-	} else if *v.p == nil {
-		*v.p = new(RetrocausalQueueConsumeDelta)
+	XDR_RetrocausalQueueConsumeStatus(&u.Status).XdrMarshal(x, x.Sprintf("%sstatus", name))
+	switch u.Status {
+	case KRcqNoConsume, KRcqReplace:
+		return
+	case KRcqConsume:
+		x.Marshal(x.Sprintf("%sdelta", name), XDR_RetrocausalQueueConsumeDelta(u.Delta()))
+		return
+	case KRcqReplaceConsume:
+		x.Marshal(x.Sprintf("%scurrent_block_consumed", name), (*_XdrVec_250_QueueEntry)(u.Current_block_consumed()))
+		return
 	}
+	XdrPanic("invalid Status (%v) in RetrocausalQueueConsume", u.Status)
 }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) XdrMarshalValue(x XDR, name string) {
-	if *v.p != nil {
-		XDR_RetrocausalQueueConsumeDelta(*v.p).XdrMarshal(x, name)
-	}
-}
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) XdrRecurse(x XDR, name string) {
-	x.Marshal(name, _ptrflag_RetrocausalQueueConsumeDelta(v))
-	v.XdrMarshalValue(x, name)
-}
-func (_XdrPtr_RetrocausalQueueConsumeDelta) XdrTypeName() string { return "RetrocausalQueueConsumeDelta*" }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) XdrPointer() interface{} { return v.p }
-func (v _XdrPtr_RetrocausalQueueConsumeDelta) XdrValue() interface{} { return *v.p }
+func XDR_RetrocausalQueueConsume(v *RetrocausalQueueConsume) *RetrocausalQueueConsume { return v}
 type _XdrVec_16384_QueueEntry []QueueEntry
 func (_XdrVec_16384_QueueEntry) XdrBound() uint32 {
 	const bound uint32 = 16384 // Force error if not const or doesn't fit
@@ -20825,7 +20928,7 @@ func (v *RetrocausalQueueDelta) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
-	x.Marshal(x.Sprintf("%sconsume", name), _XdrPtr_RetrocausalQueueConsumeDelta{&v.Consume})
+	x.Marshal(x.Sprintf("%sconsume", name), XDR_RetrocausalQueueConsume(&v.Consume))
 	x.Marshal(x.Sprintf("%sinsert", name), XDR_RetrocausalQueueInsertDelta(&v.Insert))
 	x.Marshal(x.Sprintf("%sobserved_concurrent_entries", name), (*_XdrVec_16384_QueueEntry)(&v.Observed_concurrent_entries))
 }
