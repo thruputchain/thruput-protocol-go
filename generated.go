@@ -1139,6 +1139,9 @@ const (
 	DbSchedResultOK DbSchedResult = 0
 	DbSchedResultError DbSchedResult = 1
 	DbSchedResultInvalidParentId DbSchedResult = 2
+	// A native-token age lookup found neither an age nor a balance.
+	// A failed read or a balance without an age is DbSchedResultError.
+	DbSchedResultUnfunded DbSchedResult = 3
 )
 
 const KNativeTokenAgeGroupToSchedule = 0
@@ -3376,6 +3379,9 @@ const (
 	// This request definitely did not admit the transaction because an internal
 	// dependency failed. An RPC failure instead makes admission indeterminate.
 	SchedGatewaySubmitInternalError SchedGatewaySubmitOutcome = 3
+	// This request did not admit the transaction because the sender had
+	// no native tokens for scheduling. Funding the sender can change this.
+	SchedGatewaySubmitUnfunded SchedGatewaySubmitOutcome = 4
 )
 
 type SchedGatewaySubmitOutcomeBatch = []SchedGatewaySubmitOutcome
@@ -10433,11 +10439,13 @@ var _XdrNames_DbSchedResult = map[int32]string{
 	int32(DbSchedResultOK): "DbSchedResultOK",
 	int32(DbSchedResultError): "DbSchedResultError",
 	int32(DbSchedResultInvalidParentId): "DbSchedResultInvalidParentId",
+	int32(DbSchedResultUnfunded): "DbSchedResultUnfunded",
 }
 var _XdrValues_DbSchedResult = map[string]int32{
 	"DbSchedResultOK": int32(DbSchedResultOK),
 	"DbSchedResultError": int32(DbSchedResultError),
 	"DbSchedResultInvalidParentId": int32(DbSchedResultInvalidParentId),
+	"DbSchedResultUnfunded": int32(DbSchedResultUnfunded),
 }
 func (DbSchedResult) XdrEnumNames() map[int32]string {
 	return _XdrNames_DbSchedResult
@@ -24212,12 +24220,14 @@ var _XdrNames_SchedGatewaySubmitOutcome = map[int32]string{
 	int32(SchedGatewaySubmitAuthenticationRejected): "SchedGatewaySubmitAuthenticationRejected",
 	int32(SchedGatewaySubmitRetryable): "SchedGatewaySubmitRetryable",
 	int32(SchedGatewaySubmitInternalError): "SchedGatewaySubmitInternalError",
+	int32(SchedGatewaySubmitUnfunded): "SchedGatewaySubmitUnfunded",
 }
 var _XdrValues_SchedGatewaySubmitOutcome = map[string]int32{
 	"SchedGatewaySubmitAdmitted": int32(SchedGatewaySubmitAdmitted),
 	"SchedGatewaySubmitAuthenticationRejected": int32(SchedGatewaySubmitAuthenticationRejected),
 	"SchedGatewaySubmitRetryable": int32(SchedGatewaySubmitRetryable),
 	"SchedGatewaySubmitInternalError": int32(SchedGatewaySubmitInternalError),
+	"SchedGatewaySubmitUnfunded": int32(SchedGatewaySubmitUnfunded),
 }
 func (SchedGatewaySubmitOutcome) XdrEnumNames() map[int32]string {
 	return _XdrNames_SchedGatewaySubmitOutcome
