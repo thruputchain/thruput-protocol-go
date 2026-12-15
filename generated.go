@@ -899,7 +899,8 @@ const (
 	/// A retrocausal queue already has a consumer in this block.
 	QueueConsumer DbConflictCode = 6
 	/// A per-item capacity limit was hit: replay-cache active heights or
-	/// nonces, retrocausal-queue block entries, or auth signer slots.
+	/// nonces, retrocausal-queue block entries, auth signer slots, or
+	/// outbound-queue inserts per block.
 	CapacityExceeded DbConflictCode = 7
 	/// The native-token balance at the diagnostic's address cannot cover the
 	/// debits in this block, or a newly created balance item cannot cover
@@ -2444,21 +2445,32 @@ type Operator1 interface {
 /// outbound message. The chain does not interpret them.
 type OutboundMessageId = [32]byte
 
-/// One insert into the outbound queue, and one leaf of the block's tree of
-/// outbound messages (see [`OutboundHash`]).
+/// One outbound message: a sender and the id it chose. Its XDR is the key of
+/// the message's leaf in the block's trie of outbound messages (see
+/// [`OutboundHash`]).
 type OutboundMessage struct {
 	/// The contract that called OutboundQueueInsert.
 	Sender ContractAddress
+	/// The id that contract passed to OutboundQueueInsert.
 	Message_id OutboundMessageId
 }
 
-/// Root of a block's Merkle tree of outbound messages. Its leaves are the
-/// block's inserts that commit, sorted by `sender`, then `message_id`, so
-/// their order does not depend on the order in which transactions ran. A
-/// sender that inserts the same `message_id` k times has k adjacent, identical
-/// leaves.
+/// Root of the block's Merkle-Patricia trie of outbound messages, the kind of
+/// trie behind `TxsHash` and `EventsHash`. Every message with an insert that
+/// commits is one leaf:
 ///
-/// Not specified here: the tree's node and proof format.
+/// - key: XDR([`OutboundMessage`]), 64 bytes: `sender`, then `message_id`;
+/// - value: empty.
+///
+/// The trie is a set. A sender that inserts the same `message_id` more than
+/// once in a block has one leaf for it, so a contract that needs every insert
+/// to be seen must make its ids unique. The root does not depend on the order
+/// in which transactions ran.
+///
+/// A consumer can compute a key itself: `sender` inserted `message_id` in this
+/// block exactly when the key is present.
+///
+/// Not specified here: the trie's node and proof format.
 type OutboundHash = SHA256Hash
 
 /// Direction to walk a paginated stream.
@@ -3817,6 +3829,7 @@ const (
 	KDeltaTypeAuthDataChange StorageDeltaType = 6
 	KDeltaTypeDeployContract StorageDeltaType = 7
 	KDeltaTypeConsumeUniquifier StorageDeltaType = 8
+	KDeltaTypeOutboundQueueInsert StorageDeltaType = 9
 )
 
 type AuthDataChangeSigner struct {
@@ -3841,8 +3854,9 @@ type ConsumeUniquifierArgs struct {
 /// One change (of possibly many) accumulated by a transaction to be applied to the database
 /// if the transaction commits.
 ///
-/// Each operation (other than `kDeltaTypeDelete`) will create an item of one specific type
-/// at the storage key it is applied to.  `kDeltaTypeDelete` will delete the item.
+/// Each operation (other than `kDeltaTypeDelete` and `kDeltaTypeOutboundQueueInsert`) will
+/// create an item of one specific type at the storage key it is applied to.
+/// `kDeltaTypeDelete` will delete the item, and `kDeltaTypeOutboundQueueInsert` stores nothing.
 /// These writes overwrite an existing item at the storage key, if any.
 /// Two deltas conflict with each other if they would create different types of items
 /// at the same storage key (or if one would delete an item that the other would create).
@@ -3866,6 +3880,8 @@ type StorageDelta struct {
 	//      Deployed_contract_hash() *DeployedContractHash
 	//   KDeltaTypeConsumeUniquifier:
 	//      Consume_uniquifier_args() *ConsumeUniquifierArgs
+	//   KDeltaTypeOutboundQueueInsert:
+	//      Outbound_inserts() *uint32
 	Type StorageDeltaType
 	_u interface{}
 }
@@ -4479,6 +4495,12 @@ const (
 	/// Stores a set of active [`Uniquifier`] objects
 	/// to prevent transaction replay attacks.
 	ReplayCache StorageKeyType = 4
+	/// The address's outbound queue (see [`OutboundHash`]).
+	///
+	/// Not storage: no item is ever stored here, and nothing can be read from
+	/// it. The key exists so that an insert into the queue is a
+	/// [`StorageDelta`], held and rolled back with the transaction's others.
+	OutboundQueue StorageKeyType = 5
 )
 
 /// Represents an arbitrary 32-byte key into contract storage.
@@ -4497,6 +4519,8 @@ type StorageKey struct {
 	//   Metadata:
 	//      void
 	//   ReplayCache:
+	//      void
+	//   OutboundQueue:
 	//      void
 	Key_type StorageKeyType
 	_u interface{}
@@ -18857,10 +18881,11 @@ func (u *ConfigParam) Max_syscall_api_minor() *uint32 {
 		return nil
 	}
 }
-/// Outbound messages one sender may insert in one block. Enforced at
-/// commit: a proposer leaves out a transaction that would exceed it, and a
-/// block over it is invalid. `OutboundQueueInsert` fails once the
-/// transaction alone is at the limit, so 0 disables it. 256 if not stated.
+/// Outbound messages one sender may insert in one block. Every insert
+/// counts, including one that repeats a `message_id`. Enforced at commit: a
+/// proposer leaves out a transaction that would exceed it, and a block over
+/// it is invalid. `OutboundQueueInsert` fails once the transaction alone is
+/// at the limit, so 0 disables it. 256 if not stated.
 func (u *ConfigParam) Max_outbound_queue_block_entries() *uint32 {
 	switch u.Param {
 	case KConfigParamMaxOutboundQueueBlockEntries:
@@ -28881,6 +28906,7 @@ var _XdrNames_StorageDeltaType = map[int32]string{
 	int32(KDeltaTypeAuthDataChange): "kDeltaTypeAuthDataChange",
 	int32(KDeltaTypeDeployContract): "kDeltaTypeDeployContract",
 	int32(KDeltaTypeConsumeUniquifier): "kDeltaTypeConsumeUniquifier",
+	int32(KDeltaTypeOutboundQueueInsert): "kDeltaTypeOutboundQueueInsert",
 }
 var _XdrValues_StorageDeltaType = map[string]int32{
 	"kDeltaTypeBytestringSet": int32(KDeltaTypeBytestringSet),
@@ -28891,6 +28917,7 @@ var _XdrValues_StorageDeltaType = map[string]int32{
 	"kDeltaTypeAuthDataChange": int32(KDeltaTypeAuthDataChange),
 	"kDeltaTypeDeployContract": int32(KDeltaTypeDeployContract),
 	"kDeltaTypeConsumeUniquifier": int32(KDeltaTypeConsumeUniquifier),
+	"kDeltaTypeOutboundQueueInsert": int32(KDeltaTypeOutboundQueueInsert),
 }
 func (StorageDeltaType) XdrEnumNames() map[int32]string {
 	return _XdrNames_StorageDeltaType
@@ -29112,6 +29139,7 @@ var _XdrTags_StorageDelta = map[int32]bool{
 	XdrToI32(KDeltaTypeAuthDataChange): true,
 	XdrToI32(KDeltaTypeDeployContract): true,
 	XdrToI32(KDeltaTypeConsumeUniquifier): true,
+	XdrToI32(KDeltaTypeOutboundQueueInsert): true,
 }
 func (_ StorageDelta) XdrValidTags() map[int32]bool {
 	return _XdrTags_StorageDelta
@@ -29278,9 +29306,38 @@ func (u *StorageDelta) Consume_uniquifier_args() *ConsumeUniquifierArgs {
 		return nil
 	}
 }
+/// Counts the `OutboundQueueInsert` calls a contract made: this many, never 0, in the
+/// (sub)transaction that carries the delta. Applied at the contract's `OutboundQueue` key.
+///
+/// The database holds the count against the contract's
+/// `kConfigParamMaxOutboundQueueBlockEntries`. It gets no message ids: every insert
+/// counts, including one that repeats an id.
+///
+/// Item Type: None. Nothing is stored at the key.
+///
+/// Conflicts:
+///   - None with another transaction's inserts. The `ExclusiveLock` flag is not
+///     supported at this key.
+///   - In a proposal, fails with `CapacityExceeded` if it would take the contract past
+///     its limit for the block.
+func (u *StorageDelta) Outbound_inserts() *uint32 {
+	switch u.Type {
+	case KDeltaTypeOutboundQueueInsert:
+		if v, ok := u._u.(*uint32); ok {
+			return v
+		} else {
+			var zero uint32
+			u._u = &zero
+			return &zero
+		}
+	default:
+		XdrPanic("StorageDelta.Outbound_inserts accessed when Type == %v", u.Type)
+		return nil
+	}
+}
 func (u StorageDelta) XdrValid() bool {
 	switch u.Type {
-	case KDeltaTypeBytestringSet,KDeltaTypeNonnegativeIntSetAdd,KDeltaTypeNonnegativeIntAdd,KDeltaTypeDelete,KDeltaTypeRetrocausalQueue,KDeltaTypeAuthDataChange,KDeltaTypeDeployContract,KDeltaTypeConsumeUniquifier:
+	case KDeltaTypeBytestringSet,KDeltaTypeNonnegativeIntSetAdd,KDeltaTypeNonnegativeIntAdd,KDeltaTypeDelete,KDeltaTypeRetrocausalQueue,KDeltaTypeAuthDataChange,KDeltaTypeDeployContract,KDeltaTypeConsumeUniquifier,KDeltaTypeOutboundQueueInsert:
 		return true
 	}
 	return false
@@ -29309,6 +29366,8 @@ func (u *StorageDelta) XdrUnionBody() XdrType {
 		return XDR_DeployedContractHash(u.Deployed_contract_hash())
 	case KDeltaTypeConsumeUniquifier:
 		return XDR_ConsumeUniquifierArgs(u.Consume_uniquifier_args())
+	case KDeltaTypeOutboundQueueInsert:
+		return XDR_uint32(u.Outbound_inserts())
 	}
 	return nil
 }
@@ -29330,6 +29389,8 @@ func (u *StorageDelta) XdrUnionBodyName() string {
 		return "Deployed_contract_hash"
 	case KDeltaTypeConsumeUniquifier:
 		return "Consume_uniquifier_args"
+	case KDeltaTypeOutboundQueueInsert:
+		return "Outbound_inserts"
 	}
 	return ""
 }
@@ -29366,6 +29427,9 @@ func (u *StorageDelta) XdrRecurse(x XDR, name string) {
 		return
 	case KDeltaTypeConsumeUniquifier:
 		x.Marshal(x.Sprintf("%sconsume_uniquifier_args", name), XDR_ConsumeUniquifierArgs(u.Consume_uniquifier_args()))
+		return
+	case KDeltaTypeOutboundQueueInsert:
+		x.Marshal(x.Sprintf("%soutbound_inserts", name), XDR_uint32(u.Outbound_inserts()))
 		return
 	}
 	XdrPanic("invalid Type (%v) in StorageDelta", u.Type)
@@ -31294,6 +31358,7 @@ var _XdrNames_StorageKeyType = map[int32]string{
 	int32(AuthData): "AuthData",
 	int32(Metadata): "Metadata",
 	int32(ReplayCache): "ReplayCache",
+	int32(OutboundQueue): "OutboundQueue",
 }
 var _XdrValues_StorageKeyType = map[string]int32{
 	"ContractData": int32(ContractData),
@@ -31301,6 +31366,7 @@ var _XdrValues_StorageKeyType = map[string]int32{
 	"AuthData": int32(AuthData),
 	"Metadata": int32(Metadata),
 	"ReplayCache": int32(ReplayCache),
+	"OutboundQueue": int32(OutboundQueue),
 }
 func (StorageKeyType) XdrEnumNames() map[int32]string {
 	return _XdrNames_StorageKeyType
@@ -31350,6 +31416,7 @@ var _XdrTags_StorageKey = map[int32]bool{
 	XdrToI32(AuthData): true,
 	XdrToI32(Metadata): true,
 	XdrToI32(ReplayCache): true,
+	XdrToI32(OutboundQueue): true,
 }
 func (_ StorageKey) XdrValidTags() map[int32]bool {
 	return _XdrTags_StorageKey
@@ -31371,7 +31438,7 @@ func (u *StorageKey) Contract_data_key() *StorageKeyContractData {
 }
 func (u StorageKey) XdrValid() bool {
 	switch u.Key_type {
-	case ContractData,FreeNativeTokenBalance,AuthData,Metadata,ReplayCache:
+	case ContractData,FreeNativeTokenBalance,AuthData,Metadata,ReplayCache,OutboundQueue:
 		return true
 	}
 	return false
@@ -31394,6 +31461,8 @@ func (u *StorageKey) XdrUnionBody() XdrType {
 		return nil
 	case ReplayCache:
 		return nil
+	case OutboundQueue:
+		return nil
 	}
 	return nil
 }
@@ -31408,6 +31477,8 @@ func (u *StorageKey) XdrUnionBodyName() string {
 	case Metadata:
 		return ""
 	case ReplayCache:
+		return ""
+	case OutboundQueue:
 		return ""
 	}
 	return ""
@@ -31433,6 +31504,8 @@ func (u *StorageKey) XdrRecurse(x XDR, name string) {
 	case Metadata:
 		return
 	case ReplayCache:
+		return
+	case OutboundQueue:
 		return
 	}
 	XdrPanic("invalid Key_type (%v) in StorageKey", u.Key_type)
