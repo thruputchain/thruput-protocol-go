@@ -2361,8 +2361,9 @@ type ConfigHashPreimage struct {
 }
 
 /// ServerAddress is an IP (or hostname) and port address, separated by a
-/// colon.
-type ServerAddress = string
+/// colon. At most 260 bytes: the longest DNS name (254 with a final dot)
+/// and ":65535".
+type ServerAddress = string // bound 260
 
 /// UPID is a globally unique process identifier (function of start time, place
 /// and randomness)
@@ -19250,7 +19251,7 @@ type XdrType_ServerAddress struct {
 	XdrString
 }
 func XDR_ServerAddress(v *ServerAddress) XdrType_ServerAddress {
-	return XdrType_ServerAddress{XdrString{v, 0xffffffff}}
+	return XdrType_ServerAddress{XdrString{v, 260}}
 }
 func (XdrType_ServerAddress) XdrTypeName() string { return "ServerAddress" }
 func (v XdrType_ServerAddress) XdrUnwrap() XdrType { return v.XdrString }
