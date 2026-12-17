@@ -221,8 +221,10 @@ func TestIndexerCommittedBlockPayloadXdrGolden(t *testing.T) {
 	// Config_hash, Gas_consumed, and direct key/value commitments now match
 	// hogd's committed payload fixture.
 	// 620 since ProposalHeader gained outbound_hash: 32 more bytes, zero here.
-	const expectedByteLength = 620
-	const expectedDigest = "46e900d88a74903ecfe982486c5113455ffaac9350deeb927e2710bcc4adb775"
+	// 624 since the payload gained outbound_messages, its last field: four
+	// more bytes for the empty batch at the end.
+	const expectedByteLength = 624
+	const expectedDigest = "18bce9586f18be9b92ffef9b3d4b159d96cf2ea07e5501802844fa131665f050"
 	if encoded.Len() != expectedByteLength || hex.EncodeToString(digest[:]) != expectedDigest {
 		t.Fatalf("golden mismatch: length=%d digest=%x", encoded.Len(), digest)
 	}
