@@ -1139,8 +1139,9 @@ const (
 	DbSchedResultOK DbSchedResult = 0
 	DbSchedResultError DbSchedResult = 1
 	DbSchedResultInvalidParentId DbSchedResult = 2
-	// A native-token age lookup found neither an age nor a balance.
-	// A failed read or a balance without an age is DbSchedResultError.
+	// No native-token age exists. The database creates the age with the
+	// first balance, so a missing age means the sender is unfunded.
+	// Read and decode failures return DbSchedResultError.
 	DbSchedResultUnfunded DbSchedResult = 3
 )
 
