@@ -29329,8 +29329,14 @@ func (u *StorageDelta) Consume_uniquifier_args() *ConsumeUniquifierArgs {
 		return nil
 	}
 }
-/// Counts the `OutboundQueueInsert` calls a contract made: this many, never 0, in the
-/// (sub)transaction that carries the delta. Applied at the contract's `OutboundQueue` key.
+/// Counts the `OutboundQueueInsert` calls a contract has made in the transaction so far,
+/// never 0. Applied at the contract's `OutboundQueue` key.
+///
+/// The count is cumulative, a running total for the transaction: each delta carries the
+/// whole count, not the inserts made since the last one, and replaces the previous count,
+/// as `kDeltaTypeNonnegativeIntAdd` does. The outbound queue is append-only, so a later
+/// (sub)transaction's count is never lower than an earlier one's; a lower count is invalid.
+/// Only popping a subtransaction restores an earlier count.
 ///
 /// The database holds the count against the contract's
 /// `kConfigParamMaxOutboundQueueBlockEntries`. It gets no message ids: every insert
