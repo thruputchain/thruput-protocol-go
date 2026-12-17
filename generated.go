@@ -1286,14 +1286,23 @@ type DogwoodAPI1 interface {
 	Dogwoodapi_receive(context.Context, Milliseconds) (DogwoodReceived, error)
 }
 
-type DogwoodTreeHash = SHA256Hash
-
+// A node of a route tree: a validator, and how many children it has there.
 type DogwoodTreeNode struct {
 	Node ValidatorID
-	Children []DogwoodTreeHash
+	Num_children DogwoodInt32
 }
 
-type DogwoodTreeNodes = []DogwoodTreeNode
+// A route tree, as its nodes in pre-order: the root, then the subtree of
+// each of its children in turn, each laid out the same way. The counts give
+// the shape: the tree whose root A has the children B and C, where B has the
+// child D, is [(A, 2), (B, 1), (D, 0), (C, 0)]. A list is a tree only if the
+// root's subtree, read this way, ends exactly at the end of the list. A
+// route's validators are distinct.
+type DogwoodTree = []DogwoodTreeNode
+
+// The SHA-256 hash of a DogwoodTree's XDR encoding (the length, then the
+// nodes).
+type DogwoodTreeHash = SHA256Hash
 
 type DogwoodStreamID = DogwoodInt64
 
@@ -1304,9 +1313,11 @@ type DogwoodStream struct {
 	Stream_id DogwoodStreamID
 }
 
+// A delivery's route: the hash of a tree its sender disseminated earlier in a
+// DogwoodRouting, or the tree itself.
 type DogwoodRoute struct {
 	Route_hash *DogwoodTreeHash
-	Route_nodes *DogwoodTreeNodes
+	Route_tree *DogwoodTree
 }
 
 type DogwoodTransmissionType int32
@@ -1344,7 +1355,7 @@ type DogwoodDelivery struct {
 }
 
 type DogwoodRouting struct {
-	Routes []DogwoodTreeNodes
+	Routes []DogwoodTree
 }
 
 type DogwoodDeliveryEnvelope struct {
@@ -12423,69 +12434,6 @@ func (c DogwoodAPI1_Client) Dogwoodapi_receive(ctx context.Context, a1 Milliseco
 	}
 	return *proc.Res, nil
 }
-type XdrType_DogwoodTreeHash struct {
-	XdrType_SHA256Hash
-}
-func XDR_DogwoodTreeHash(v *DogwoodTreeHash) XdrType_DogwoodTreeHash {
-	return XdrType_DogwoodTreeHash{XDR_SHA256Hash(v)}
-}
-func (XdrType_DogwoodTreeHash) XdrTypeName() string { return "DogwoodTreeHash" }
-func (v XdrType_DogwoodTreeHash) XdrUnwrap() XdrType { return v.XdrType_SHA256Hash }
-type _XdrVec_unbounded_DogwoodTreeHash []DogwoodTreeHash
-func (_XdrVec_unbounded_DogwoodTreeHash) XdrBound() uint32 {
-	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
-	return bound
-}
-func (_XdrVec_unbounded_DogwoodTreeHash) XdrCheckLen(length uint32) {
-	if length > uint32(4294967295) {
-		XdrPanic("_XdrVec_unbounded_DogwoodTreeHash length %d exceeds bound 4294967295", length)
-	} else if int(length) < 0 {
-		XdrPanic("_XdrVec_unbounded_DogwoodTreeHash length %d exceeds max int", length)
-	}
-}
-func (v _XdrVec_unbounded_DogwoodTreeHash) GetVecLen() uint32 { return uint32(len(v)) }
-func (v *_XdrVec_unbounded_DogwoodTreeHash) SetVecLen(length uint32) {
-	v.XdrCheckLen(length)
-	if int(length) <= cap(*v) {
-		if int(length) != len(*v) {
-			*v = (*v)[:int(length)]
-		}
-		return
-	}
-	newcap := 2*cap(*v)
-	if newcap < int(length) { // also catches overflow where 2*cap < 0
-		newcap = int(length)
-	} else if bound := uint(4294967295); uint(newcap) > bound {
-		if int(bound) < 0 {
-			bound = ^uint(0) >> 1
-		}
-		newcap = int(bound)
-	}
-	nv := make([]DogwoodTreeHash, int(length), newcap)
-	copy(nv, *v)
-	*v = nv
-}
-func (v *_XdrVec_unbounded_DogwoodTreeHash) XdrMarshalN(x XDR, name string, n uint32) {
-	v.XdrCheckLen(n)
-	for i := 0; i < int(n); i++ {
-		if (i >= len(*v)) {
-			v.SetVecLen(uint32(i+1))
-		}
-		XDR_DogwoodTreeHash(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
-	}
-	if int(n) < len(*v) {
-		*v = (*v)[:int(n)]
-	}
-}
-func (v *_XdrVec_unbounded_DogwoodTreeHash) XdrRecurse(x XDR, name string) {
-	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
-	x.Marshal(name, &size)
-	v.XdrMarshalN(x, name, size.Size)
-}
-func (_XdrVec_unbounded_DogwoodTreeHash) XdrTypeName() string { return "DogwoodTreeHash<>" }
-func (v *_XdrVec_unbounded_DogwoodTreeHash) XdrPointer() interface{} { return (*[]DogwoodTreeHash)(v) }
-func (v _XdrVec_unbounded_DogwoodTreeHash) XdrValue() interface{} { return ([]DogwoodTreeHash)(v) }
-func (v *_XdrVec_unbounded_DogwoodTreeHash) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_DogwoodTreeNode = *DogwoodTreeNode
 func (v *DogwoodTreeNode) XdrPointer() interface{} { return v }
 func (DogwoodTreeNode) XdrTypeName() string { return "DogwoodTreeNode" }
@@ -12496,7 +12444,7 @@ func (v *DogwoodTreeNode) XdrRecurse(x XDR, name string) {
 		name = x.Sprintf("%s.", name)
 	}
 	x.Marshal(x.Sprintf("%snode", name), XDR_ValidatorID(&v.Node))
-	x.Marshal(x.Sprintf("%schildren", name), (*_XdrVec_unbounded_DogwoodTreeHash)(&v.Children))
+	x.Marshal(x.Sprintf("%snum_children", name), XDR_DogwoodInt32(&v.Num_children))
 }
 func XDR_DogwoodTreeNode(v *DogwoodTreeNode) *DogwoodTreeNode { return v }
 type _XdrVec_unbounded_DogwoodTreeNode []DogwoodTreeNode
@@ -12554,14 +12502,22 @@ func (_XdrVec_unbounded_DogwoodTreeNode) XdrTypeName() string { return "DogwoodT
 func (v *_XdrVec_unbounded_DogwoodTreeNode) XdrPointer() interface{} { return (*[]DogwoodTreeNode)(v) }
 func (v _XdrVec_unbounded_DogwoodTreeNode) XdrValue() interface{} { return ([]DogwoodTreeNode)(v) }
 func (v *_XdrVec_unbounded_DogwoodTreeNode) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-type XdrType_DogwoodTreeNodes struct {
+type XdrType_DogwoodTree struct {
 	*_XdrVec_unbounded_DogwoodTreeNode
 }
-func XDR_DogwoodTreeNodes(v *DogwoodTreeNodes) XdrType_DogwoodTreeNodes {
-	return XdrType_DogwoodTreeNodes{(*_XdrVec_unbounded_DogwoodTreeNode)(v)}
+func XDR_DogwoodTree(v *DogwoodTree) XdrType_DogwoodTree {
+	return XdrType_DogwoodTree{(*_XdrVec_unbounded_DogwoodTreeNode)(v)}
 }
-func (XdrType_DogwoodTreeNodes) XdrTypeName() string { return "DogwoodTreeNodes" }
-func (v XdrType_DogwoodTreeNodes) XdrUnwrap() XdrType { return v._XdrVec_unbounded_DogwoodTreeNode }
+func (XdrType_DogwoodTree) XdrTypeName() string { return "DogwoodTree" }
+func (v XdrType_DogwoodTree) XdrUnwrap() XdrType { return v._XdrVec_unbounded_DogwoodTreeNode }
+type XdrType_DogwoodTreeHash struct {
+	XdrType_SHA256Hash
+}
+func XDR_DogwoodTreeHash(v *DogwoodTreeHash) XdrType_DogwoodTreeHash {
+	return XdrType_DogwoodTreeHash{XDR_SHA256Hash(v)}
+}
+func (XdrType_DogwoodTreeHash) XdrTypeName() string { return "DogwoodTreeHash" }
+func (v XdrType_DogwoodTreeHash) XdrUnwrap() XdrType { return v.XdrType_SHA256Hash }
 type XdrType_DogwoodStreamID struct {
 	XdrType_DogwoodInt64
 }
@@ -12662,17 +12618,17 @@ func (v _XdrPtr_DogwoodTreeHash) XdrRecurse(x XDR, name string) {
 func (_XdrPtr_DogwoodTreeHash) XdrTypeName() string { return "DogwoodTreeHash*" }
 func (v _XdrPtr_DogwoodTreeHash) XdrPointer() interface{} { return v.p }
 func (v _XdrPtr_DogwoodTreeHash) XdrValue() interface{} { return *v.p }
-type _XdrPtr_DogwoodTreeNodes struct {
-	p **DogwoodTreeNodes
+type _XdrPtr_DogwoodTree struct {
+	p **DogwoodTree
 }
-type _ptrflag_DogwoodTreeNodes _XdrPtr_DogwoodTreeNodes
-func (v _ptrflag_DogwoodTreeNodes) String() string {
+type _ptrflag_DogwoodTree _XdrPtr_DogwoodTree
+func (v _ptrflag_DogwoodTree) String() string {
 	if *v.p == nil {
 		return "nil"
 	}
 	return "non-nil"
 }
-func (v _ptrflag_DogwoodTreeNodes) Scan(ss fmt.ScanState, r rune) error {
+func (v _ptrflag_DogwoodTree) Scan(ss fmt.ScanState, r rune) error {
 	tok, err := ss.Token(true, func(c rune) bool {
 		return c == '-' || (c >= 'a' && c <= 'z')
 	})
@@ -12685,54 +12641,54 @@ func (v _ptrflag_DogwoodTreeNodes) Scan(ss fmt.ScanState, r rune) error {
 	case "non-nil":
 		v.SetU32(1)
 	default:
-		return XdrError("DogwoodTreeNodes flag should be \"nil\" or \"non-nil\"")
+		return XdrError("DogwoodTree flag should be \"nil\" or \"non-nil\"")
 	}
 	return nil
 }
-func (v _ptrflag_DogwoodTreeNodes) GetU32() uint32 {
+func (v _ptrflag_DogwoodTree) GetU32() uint32 {
 	if *v.p == nil {
 		return 0
 	}
 	return 1
 }
-func (v _ptrflag_DogwoodTreeNodes) SetU32(nv uint32) {
+func (v _ptrflag_DogwoodTree) SetU32(nv uint32) {
 	switch nv {
 	case 0:
 		*v.p = nil
 	case 1:
 		if *v.p == nil {
-			*v.p = new(DogwoodTreeNodes)
+			*v.p = new(DogwoodTree)
 		}
 	default:
-		XdrPanic("*DogwoodTreeNodes present flag value %d should be 0 or 1", nv)
+		XdrPanic("*DogwoodTree present flag value %d should be 0 or 1", nv)
 	}
 }
-func (_ptrflag_DogwoodTreeNodes) XdrTypeName() string { return "DogwoodTreeNodes?" }
-func (v _ptrflag_DogwoodTreeNodes) XdrPointer() interface{} { return nil }
-func (v _ptrflag_DogwoodTreeNodes) XdrValue() interface{} { return v.GetU32() != 0 }
-func (v _ptrflag_DogwoodTreeNodes) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _ptrflag_DogwoodTreeNodes) XdrBound() uint32 { return 1 }
-func (v _XdrPtr_DogwoodTreeNodes) GetPresent() bool { return *v.p != nil }
-func (v _XdrPtr_DogwoodTreeNodes) SetPresent(present bool) {
+func (_ptrflag_DogwoodTree) XdrTypeName() string { return "DogwoodTree?" }
+func (v _ptrflag_DogwoodTree) XdrPointer() interface{} { return nil }
+func (v _ptrflag_DogwoodTree) XdrValue() interface{} { return v.GetU32() != 0 }
+func (v _ptrflag_DogwoodTree) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v _ptrflag_DogwoodTree) XdrBound() uint32 { return 1 }
+func (v _XdrPtr_DogwoodTree) GetPresent() bool { return *v.p != nil }
+func (v _XdrPtr_DogwoodTree) SetPresent(present bool) {
 	if !present {
 		*v.p = nil
 	} else if *v.p == nil {
-		*v.p = new(DogwoodTreeNodes)
+		*v.p = new(DogwoodTree)
 	}
 }
-func (v _XdrPtr_DogwoodTreeNodes) XdrMarshalValue(x XDR, name string) {
+func (v _XdrPtr_DogwoodTree) XdrMarshalValue(x XDR, name string) {
 	if *v.p != nil {
-		XDR_DogwoodTreeNodes(*v.p).XdrMarshal(x, name)
+		XDR_DogwoodTree(*v.p).XdrMarshal(x, name)
 	}
 }
-func (v _XdrPtr_DogwoodTreeNodes) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _XdrPtr_DogwoodTreeNodes) XdrRecurse(x XDR, name string) {
-	x.Marshal(name, _ptrflag_DogwoodTreeNodes(v))
+func (v _XdrPtr_DogwoodTree) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v _XdrPtr_DogwoodTree) XdrRecurse(x XDR, name string) {
+	x.Marshal(name, _ptrflag_DogwoodTree(v))
 	v.XdrMarshalValue(x, name)
 }
-func (_XdrPtr_DogwoodTreeNodes) XdrTypeName() string { return "DogwoodTreeNodes*" }
-func (v _XdrPtr_DogwoodTreeNodes) XdrPointer() interface{} { return v.p }
-func (v _XdrPtr_DogwoodTreeNodes) XdrValue() interface{} { return *v.p }
+func (_XdrPtr_DogwoodTree) XdrTypeName() string { return "DogwoodTree*" }
+func (v _XdrPtr_DogwoodTree) XdrPointer() interface{} { return v.p }
+func (v _XdrPtr_DogwoodTree) XdrValue() interface{} { return *v.p }
 type XdrType_DogwoodRoute = *DogwoodRoute
 func (v *DogwoodRoute) XdrPointer() interface{} { return v }
 func (DogwoodRoute) XdrTypeName() string { return "DogwoodRoute" }
@@ -12743,7 +12699,7 @@ func (v *DogwoodRoute) XdrRecurse(x XDR, name string) {
 		name = x.Sprintf("%s.", name)
 	}
 	x.Marshal(x.Sprintf("%sroute_hash", name), _XdrPtr_DogwoodTreeHash{&v.Route_hash})
-	x.Marshal(x.Sprintf("%sroute_nodes", name), _XdrPtr_DogwoodTreeNodes{&v.Route_nodes})
+	x.Marshal(x.Sprintf("%sroute_tree", name), _XdrPtr_DogwoodTree{&v.Route_tree})
 }
 func XDR_DogwoodRoute(v *DogwoodRoute) *DogwoodRoute { return v }
 var _XdrNames_DogwoodTransmissionType = map[int32]string{
@@ -12847,20 +12803,20 @@ func (v *DogwoodDelivery) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%spkg", name), XDR_DogwoodPackage(&v.Pkg))
 }
 func XDR_DogwoodDelivery(v *DogwoodDelivery) *DogwoodDelivery { return v }
-type _XdrVec_unbounded_DogwoodTreeNodes []DogwoodTreeNodes
-func (_XdrVec_unbounded_DogwoodTreeNodes) XdrBound() uint32 {
+type _XdrVec_unbounded_DogwoodTree []DogwoodTree
+func (_XdrVec_unbounded_DogwoodTree) XdrBound() uint32 {
 	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
 	return bound
 }
-func (_XdrVec_unbounded_DogwoodTreeNodes) XdrCheckLen(length uint32) {
+func (_XdrVec_unbounded_DogwoodTree) XdrCheckLen(length uint32) {
 	if length > uint32(4294967295) {
-		XdrPanic("_XdrVec_unbounded_DogwoodTreeNodes length %d exceeds bound 4294967295", length)
+		XdrPanic("_XdrVec_unbounded_DogwoodTree length %d exceeds bound 4294967295", length)
 	} else if int(length) < 0 {
-		XdrPanic("_XdrVec_unbounded_DogwoodTreeNodes length %d exceeds max int", length)
+		XdrPanic("_XdrVec_unbounded_DogwoodTree length %d exceeds max int", length)
 	}
 }
-func (v _XdrVec_unbounded_DogwoodTreeNodes) GetVecLen() uint32 { return uint32(len(v)) }
-func (v *_XdrVec_unbounded_DogwoodTreeNodes) SetVecLen(length uint32) {
+func (v _XdrVec_unbounded_DogwoodTree) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_unbounded_DogwoodTree) SetVecLen(length uint32) {
 	v.XdrCheckLen(length)
 	if int(length) <= cap(*v) {
 		if int(length) != len(*v) {
@@ -12877,31 +12833,31 @@ func (v *_XdrVec_unbounded_DogwoodTreeNodes) SetVecLen(length uint32) {
 		}
 		newcap = int(bound)
 	}
-	nv := make([]DogwoodTreeNodes, int(length), newcap)
+	nv := make([]DogwoodTree, int(length), newcap)
 	copy(nv, *v)
 	*v = nv
 }
-func (v *_XdrVec_unbounded_DogwoodTreeNodes) XdrMarshalN(x XDR, name string, n uint32) {
+func (v *_XdrVec_unbounded_DogwoodTree) XdrMarshalN(x XDR, name string, n uint32) {
 	v.XdrCheckLen(n)
 	for i := 0; i < int(n); i++ {
 		if (i >= len(*v)) {
 			v.SetVecLen(uint32(i+1))
 		}
-		XDR_DogwoodTreeNodes(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+		XDR_DogwoodTree(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
 	}
 	if int(n) < len(*v) {
 		*v = (*v)[:int(n)]
 	}
 }
-func (v *_XdrVec_unbounded_DogwoodTreeNodes) XdrRecurse(x XDR, name string) {
+func (v *_XdrVec_unbounded_DogwoodTree) XdrRecurse(x XDR, name string) {
 	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
 	x.Marshal(name, &size)
 	v.XdrMarshalN(x, name, size.Size)
 }
-func (_XdrVec_unbounded_DogwoodTreeNodes) XdrTypeName() string { return "DogwoodTreeNodes<>" }
-func (v *_XdrVec_unbounded_DogwoodTreeNodes) XdrPointer() interface{} { return (*[]DogwoodTreeNodes)(v) }
-func (v _XdrVec_unbounded_DogwoodTreeNodes) XdrValue() interface{} { return ([]DogwoodTreeNodes)(v) }
-func (v *_XdrVec_unbounded_DogwoodTreeNodes) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (_XdrVec_unbounded_DogwoodTree) XdrTypeName() string { return "DogwoodTree<>" }
+func (v *_XdrVec_unbounded_DogwoodTree) XdrPointer() interface{} { return (*[]DogwoodTree)(v) }
+func (v _XdrVec_unbounded_DogwoodTree) XdrValue() interface{} { return ([]DogwoodTree)(v) }
+func (v *_XdrVec_unbounded_DogwoodTree) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_DogwoodRouting = *DogwoodRouting
 func (v *DogwoodRouting) XdrPointer() interface{} { return v }
 func (DogwoodRouting) XdrTypeName() string { return "DogwoodRouting" }
@@ -12911,7 +12867,7 @@ func (v *DogwoodRouting) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
-	x.Marshal(x.Sprintf("%sroutes", name), (*_XdrVec_unbounded_DogwoodTreeNodes)(&v.Routes))
+	x.Marshal(x.Sprintf("%sroutes", name), (*_XdrVec_unbounded_DogwoodTree)(&v.Routes))
 }
 func XDR_DogwoodRouting(v *DogwoodRouting) *DogwoodRouting { return v }
 type XdrType_DogwoodDeliveryEnvelope = *DogwoodDeliveryEnvelope
