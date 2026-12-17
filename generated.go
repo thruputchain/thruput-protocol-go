@@ -1373,13 +1373,21 @@ type EventExecutor1 interface {
 	Eventexecutor_open_block(context.Context, BlockID) (RPCError, error)
 	Eventexecutor_close_block(context.Context, BlockID) (RPCError, error)
 	Eventexecutor_report_tx_failure(context.Context, TransactionHash, TxFailureDiagnostic) (RPCError, error)
-	Eventexecutor_emit_event(context.Context, BlockID, TransactionID, TxEventLog, ProposedTransaction) (RPCError, error)
+	Eventexecutor_emit_event(context.Context, BlockID, TransactionID, TxEventLog, ProposedTransaction, OutboundMessageBatch) (RPCError, error)
+}
+
+/// The roots the event server computes when a block closes.
+type EventBlockRoots struct {
+	/// Root of the block's events trie: `ProposalHeader::events_hash`.
+	Events_hash EventsHash
+	/// Root of the block's outbound tree: `ProposalHeader::outbound_hash`.
+	Outbound_hash OutboundHash
 }
 
 type EventBlockResult struct {
 	// The union discriminant Error selects among the following arms:
 	//   KRPCNone:
-	//      Root_hash() *SHA256Hash
+	//      Roots() *EventBlockRoots
 	//   default:
 	//      void
 	Error RPCError
@@ -2469,6 +2477,9 @@ type OutboundMessage struct {
 	/// The id that contract passed to OutboundQueueInsert.
 	Message_id OutboundMessageId
 }
+
+/// A batch of outbound messages.
+type OutboundMessageBatch = []OutboundMessage
 
 /// Root of the block's Merkle tree of outbound messages: the Merkle Tree Hash
 /// of RFC 6962, section 2.1, with SHA-256.
@@ -13241,6 +13252,7 @@ type xdrProcArg_Eventexecutor_emit_event struct {
 	a2 *TransactionID
 	a3 *TxEventLog
 	a4 *ProposedTransaction
+	a5 *OutboundMessageBatch
 }
 func (v *xdrProcArg_Eventexecutor_emit_event) XdrPointer() interface{} { return v }
 func (xdrProcArg_Eventexecutor_emit_event) XdrTypeName() string { return "xdrProcArg_Eventexecutor_emit_event" }
@@ -13258,6 +13270,8 @@ func (v *xdrProcArg_Eventexecutor_emit_event) XdrRecurse(x XDR, name string) {
 	XDR_TxEventLog(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
 	if v.a4 == nil { v.a4 = new(ProposedTransaction) }
 	XDR_ProposedTransaction(v.a4).XdrMarshal(x, x.Sprintf("%sa4", name))
+	if v.a5 == nil { v.a5 = new(OutboundMessageBatch) }
+	XDR_OutboundMessageBatch(v.a5).XdrMarshal(x, x.Sprintf("%sa5", name))
 }
 func XDR_xdrProcArg_Eventexecutor_emit_event(v *xdrProcArg_Eventexecutor_emit_event) *xdrProcArg_Eventexecutor_emit_event { return v }
 var _ XdrType = &xdrProcArg_Eventexecutor_emit_event{} // XXX
@@ -13300,7 +13314,7 @@ func (p *xdrSrvProc_Eventexecutor_emit_event) SetContext(ctx context.Context) {
 	p.Ctx = ctx
 }
 func (p *xdrSrvProc_Eventexecutor_emit_event) Do() {
-	r, err := p.Srv.Eventexecutor_emit_event(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3, *p.Arg.a4)
+	r, err := p.Srv.Eventexecutor_emit_event(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3, *p.Arg.a4, *p.Arg.a5)
 	p.Res = &r
 
 	if err != nil {
@@ -13394,33 +13408,47 @@ func (c EventExecutor1_Client) Eventexecutor_report_tx_failure(ctx context.Conte
 	}
 	return *proc.Res, nil
 }
-func (c EventExecutor1_Client) Eventexecutor_emit_event(ctx context.Context, a1 BlockID, a2 TransactionID, a3 TxEventLog, a4 ProposedTransaction) (r RPCError, _ error) {
+func (c EventExecutor1_Client) Eventexecutor_emit_event(ctx context.Context, a1 BlockID, a2 TransactionID, a3 TxEventLog, a4 ProposedTransaction, a5 OutboundMessageBatch) (r RPCError, _ error) {
 	var proc xdrProc_Eventexecutor_emit_event
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
 	proc.Arg.a3 = &a3
 	proc.Arg.a4 = &a4
+	proc.Arg.a5 = &a5
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
 	return *proc.Res, nil
 }
+type XdrType_EventBlockRoots = *EventBlockRoots
+func (v *EventBlockRoots) XdrPointer() interface{} { return v }
+func (EventBlockRoots) XdrTypeName() string { return "EventBlockRoots" }
+func (v EventBlockRoots) XdrValue() interface{} { return v }
+func (v *EventBlockRoots) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *EventBlockRoots) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%sevents_hash", name), XDR_EventsHash(&v.Events_hash))
+	x.Marshal(x.Sprintf("%soutbound_hash", name), XDR_OutboundHash(&v.Outbound_hash))
+}
+func XDR_EventBlockRoots(v *EventBlockRoots) *EventBlockRoots { return v }
 func (_ EventBlockResult) XdrValidTags() map[int32]bool {
 	return nil
 }
-func (u *EventBlockResult) Root_hash() *SHA256Hash {
+func (u *EventBlockResult) Roots() *EventBlockRoots {
 	switch u.Error {
 	case KRPCNone:
-		if v, ok := u._u.(*SHA256Hash); ok {
+		if v, ok := u._u.(*EventBlockRoots); ok {
 			return v
 		} else {
-			var zero SHA256Hash
+			var zero EventBlockRoots
 			u._u = &zero
 			return &zero
 		}
 	default:
-		XdrPanic("EventBlockResult.Root_hash accessed when Error == %v", u.Error)
+		XdrPanic("EventBlockResult.Roots accessed when Error == %v", u.Error)
 		return nil
 	}
 }
@@ -13436,7 +13464,7 @@ func (u *EventBlockResult) XdrUnionTagName() string {
 func (u *EventBlockResult) XdrUnionBody() XdrType {
 	switch u.Error {
 	case KRPCNone:
-		return XDR_SHA256Hash(u.Root_hash())
+		return XDR_EventBlockRoots(u.Roots())
 	default:
 		return nil
 	}
@@ -13444,7 +13472,7 @@ func (u *EventBlockResult) XdrUnionBody() XdrType {
 func (u *EventBlockResult) XdrUnionBodyName() string {
 	switch u.Error {
 	case KRPCNone:
-		return "Root_hash"
+		return "Roots"
 	default:
 		return ""
 	}
@@ -13461,7 +13489,7 @@ func (u *EventBlockResult) XdrRecurse(x XDR, name string) {
 	XDR_RPCError(&u.Error).XdrMarshal(x, x.Sprintf("%serror", name))
 	switch u.Error {
 	case KRPCNone:
-		x.Marshal(x.Sprintf("%sroot_hash", name), XDR_SHA256Hash(u.Root_hash()))
+		x.Marshal(x.Sprintf("%sroots", name), XDR_EventBlockRoots(u.Roots()))
 		return
 	default:
 		return
@@ -19646,6 +19674,69 @@ func (v *OutboundMessage) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%smessage_id", name), XDR_OutboundMessageId(&v.Message_id))
 }
 func XDR_OutboundMessage(v *OutboundMessage) *OutboundMessage { return v }
+type _XdrVec_unbounded_OutboundMessage []OutboundMessage
+func (_XdrVec_unbounded_OutboundMessage) XdrBound() uint32 {
+	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_unbounded_OutboundMessage) XdrCheckLen(length uint32) {
+	if length > uint32(4294967295) {
+		XdrPanic("_XdrVec_unbounded_OutboundMessage length %d exceeds bound 4294967295", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_unbounded_OutboundMessage length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_unbounded_OutboundMessage) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_unbounded_OutboundMessage) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(4294967295); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]OutboundMessage, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_unbounded_OutboundMessage) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_OutboundMessage(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_unbounded_OutboundMessage) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_unbounded_OutboundMessage) XdrTypeName() string { return "OutboundMessage<>" }
+func (v *_XdrVec_unbounded_OutboundMessage) XdrPointer() interface{} { return (*[]OutboundMessage)(v) }
+func (v _XdrVec_unbounded_OutboundMessage) XdrValue() interface{} { return ([]OutboundMessage)(v) }
+func (v *_XdrVec_unbounded_OutboundMessage) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_OutboundMessageBatch struct {
+	*_XdrVec_unbounded_OutboundMessage
+}
+func XDR_OutboundMessageBatch(v *OutboundMessageBatch) XdrType_OutboundMessageBatch {
+	return XdrType_OutboundMessageBatch{(*_XdrVec_unbounded_OutboundMessage)(v)}
+}
+func (XdrType_OutboundMessageBatch) XdrTypeName() string { return "OutboundMessageBatch" }
+func (v XdrType_OutboundMessageBatch) XdrUnwrap() XdrType { return v._XdrVec_unbounded_OutboundMessage }
 type XdrType_OutboundHash struct {
 	XdrType_SHA256Hash
 }
