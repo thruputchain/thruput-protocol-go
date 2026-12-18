@@ -430,12 +430,14 @@ type BristleconeNote struct {
 	Content BristleconeContent
 }
 
+// #[rust(untrusted)]
 type BristleconeEnvelope struct {
 	Note BristleconeNote
 	// The sending party's signature over the XDR encoding of the note.
 	Signature Signature
 }
 
+// #[rust(untrusted)]
 type BristleconeEnvelopes = []BristleconeEnvelope
 
 type BristleconeQuorumSet struct {
@@ -462,6 +464,7 @@ type CatchupBlocksRequest struct {
 	Spans []CatchupSpan
 }
 
+// #[rust(untrusted)]
 type SignedCatchupBlocksRequest struct {
 	Signer ValidatorPublicInfo
 	Signature Signature
@@ -473,6 +476,7 @@ type CatchupBlocksResult struct {
 	Blocks []CatchupBlock
 }
 
+// #[rust(untrusted)]
 type SignedCatchupBlocksResult struct {
 	Signer ValidatorPublicInfo
 	Signature Signature
@@ -1389,6 +1393,7 @@ type DogwoodRouting struct {
 // A delivery, signed by its source. A receiver checks that the source is in
 // its relevant set and that the signature verifies before it does anything
 // else with the delivery.
+// #[rust(untrusted)]
 type DogwoodDeliveryEnvelope struct {
 	Signature Signature
 	Delivery DogwoodDelivery
