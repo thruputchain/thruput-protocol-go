@@ -28,6 +28,8 @@ func committedPayloadGoldenFixture() IndexerCommittedBlockPayload {
 	value.Proposal_header.Block_height = 123456789
 	value.Proposal_header.Storage_hash[0] = 0x90
 	value.Proposal_header.Storage_hash[31] = 0xaf
+	// No outbound messages: the root of an empty RFC 6962 tree.
+	value.Proposal_header.Outbound_hash = sha256.Sum256(nil)
 	value.Upgrades = []Upgrade{{0xde, 0xad, 0xbe, 0xef}, {1, 2, 3}}
 
 	var event TxEventLog
@@ -220,11 +222,13 @@ func TestIndexerCommittedBlockPayloadXdrGolden(t *testing.T) {
 	// and the ProposalTxsHash SHA-256 of one and cxs(ProposalTxsCommit).
 	// Config_hash, Gas_consumed, and direct key/value commitments now match
 	// hogd's committed payload fixture.
-	// 620 since ProposalHeader gained outbound_hash: 32 more bytes, zero here.
+	// 620 since ProposalHeader gained outbound_hash: 32 more bytes.
 	// 624 since the payload gained outbound_messages, its last field: four
-	// more bytes for the empty batch at the end.
+	// more bytes for the empty batch at the end. The digest moved at the same
+	// length when outbound_hash became the empty tree's root, which a valid
+	// payload with no outbound messages carries, matching hogd's fixture.
 	const expectedByteLength = 624
-	const expectedDigest = "18bce9586f18be9b92ffef9b3d4b159d96cf2ea07e5501802844fa131665f050"
+	const expectedDigest = "de9c9d6f7132c8de37808f5bc58bff220597539566945fcb03cc0a59dd9031c0"
 	if encoded.Len() != expectedByteLength || hex.EncodeToString(digest[:]) != expectedDigest {
 		t.Fatalf("golden mismatch: length=%d digest=%x", encoded.Len(), digest)
 	}
