@@ -1271,7 +1271,8 @@ type DogwoodInt64 = uint64
 
 type DogwoodInt32 = uint32
 
-type Bytes = []byte
+// A payload to send: Dogwood carries at most kDogwoodMaxPayloadBytes.
+type Bytes = []byte // bound KDogwoodMaxPayloadBytes
 
 type DogwoodStandaloneConfig struct {
 	Validator_config ValidatorConfig
@@ -1281,7 +1282,7 @@ type DogwoodStandaloneConfig struct {
 
 type DogwoodReceived struct {
 	From ValidatorID
-	Payload []byte
+	Payload []byte // bound KDogwoodMaxPayloadBytes
 }
 
 type DogwoodAPI1 interface {
@@ -12234,7 +12235,7 @@ type XdrType_Bytes struct {
 	XdrVecOpaque
 }
 func XDR_Bytes(v *Bytes) XdrType_Bytes {
-	return XdrType_Bytes{XdrVecOpaque{v, 0xffffffff}}
+	return XdrType_Bytes{XdrVecOpaque{v, KDogwoodMaxPayloadBytes}}
 }
 func (XdrType_Bytes) XdrTypeName() string { return "Bytes" }
 func (v XdrType_Bytes) XdrUnwrap() XdrType { return v.XdrVecOpaque }
@@ -12262,7 +12263,7 @@ func (v *DogwoodReceived) XdrRecurse(x XDR, name string) {
 		name = x.Sprintf("%s.", name)
 	}
 	x.Marshal(x.Sprintf("%sfrom", name), XDR_ValidatorID(&v.From))
-	x.Marshal(x.Sprintf("%spayload", name), XdrVecOpaque{&v.Payload, 0xffffffff})
+	x.Marshal(x.Sprintf("%spayload", name), XdrVecOpaque{&v.Payload, KDogwoodMaxPayloadBytes})
 }
 func XDR_DogwoodReceived(v *DogwoodReceived) *DogwoodReceived { return v }
 
