@@ -448,6 +448,13 @@ type BristleconeQuorumSet struct {
 
 type BristleconeOptQuorumSet = *BristleconeQuorumSet
 
+// An envelope as a validator keeps it in its own consensus snapshot: with
+// the quorum set its vote names by hash. A proposal names none.
+type BristleconeStoredEnvelope struct {
+	Envelope BristleconeEnvelope
+	Quorum_set BristleconeOptQuorumSet
+}
+
 type CatchupBlock struct {
 	Consensus_basis ConsensusBasis
 	Signed_transactions ParallelSignedTransactionBatch
@@ -7365,6 +7372,19 @@ func XDR_BristleconeOptQuorumSet(v *BristleconeOptQuorumSet) XdrType_Bristlecone
 }
 func (XdrType_BristleconeOptQuorumSet) XdrTypeName() string { return "BristleconeOptQuorumSet" }
 func (v XdrType_BristleconeOptQuorumSet) XdrUnwrap() XdrType { return v._XdrPtr_BristleconeQuorumSet }
+type XdrType_BristleconeStoredEnvelope = *BristleconeStoredEnvelope
+func (v *BristleconeStoredEnvelope) XdrPointer() interface{} { return v }
+func (BristleconeStoredEnvelope) XdrTypeName() string { return "BristleconeStoredEnvelope" }
+func (v BristleconeStoredEnvelope) XdrValue() interface{} { return v }
+func (v *BristleconeStoredEnvelope) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *BristleconeStoredEnvelope) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%senvelope", name), XDR_BristleconeEnvelope(&v.Envelope))
+	x.Marshal(x.Sprintf("%squorum_set", name), XDR_BristleconeOptQuorumSet(&v.Quorum_set))
+}
+func XDR_BristleconeStoredEnvelope(v *BristleconeStoredEnvelope) *BristleconeStoredEnvelope { return v }
 type XdrType_CatchupBlock = *CatchupBlock
 func (v *CatchupBlock) XdrPointer() interface{} { return v }
 func (CatchupBlock) XdrTypeName() string { return "CatchupBlock" }
