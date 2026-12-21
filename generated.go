@@ -345,6 +345,9 @@ type SubmittedTransactions struct {
 	Transactions ParallelSignedTransactionBatch
 }
 
+// The SHA-256 hash of a BristleconeQuorumSet's XDR encoding, which names
+// a quorum set. An inner set is named the same way, by its own encoding:
+// leader election ranks inner sets by that hash.
 type BristleconeQuorumSetHash = [32]byte
 
 type BristleconeCount = uint32
@@ -440,16 +443,54 @@ type BristleconeEnvelope struct {
 // #[rust(untrusted)]
 type BristleconeEnvelopes = []BristleconeEnvelope
 
+// A quorum set as it is held, stored and hashed, not as it is sent: a
+// threshold over its parties and inner sets. It is recursive and its lists
+// are unbounded, so peers never send it: a peer sends a
+// WireBristleconeQuorumSet, which a receiver checks and converts to this
+// form, node for node, before it hashes or stores it.
 type BristleconeQuorumSet struct {
 	Threshold BristleconeCount
 	Parties []ValidatorID
 	Inner_sets []BristleconeQuorumSet
 }
 
+// The most nodes a quorum set has: the set itself and every inner set at
+// any depth.
+const KBristleconeMaxQuorumSetNodes = 100
+
+// The most parties a quorum set names, over all its nodes.
+const KBristleconeMaxQuorumSetParties = 1000
+
+// A node of a quorum set as it is sent: a threshold over its parties and
+// inner sets, and how many of each it has.
+type WireBristleconeQuorumSetNode struct {
+	Threshold BristleconeCount
+	Num_parties BristleconeCount
+	Num_inner_sets BristleconeCount
+}
+
+// A quorum set as it is sent: its nodes in pre-order (the set, then each of
+// its inner sets in turn, each laid out the same way) and the parties of
+// every node, in the same order. The set whose node A has the party p and
+// the inner sets B and C, where B has the parties q and r and the inner set
+// D with the party s, and C has the party t, has, with each node as
+// (num_parties, num_inner_sets),
+//   nodes:   [A (1, 2), B (2, 1), D (1, 0), C (1, 0)]
+//   parties: [p, q, r, s, t]
+// It is a quorum set only if the root's subtree, read this way, ends
+// exactly at the end of the nodes, and the parties counted are exactly the
+// parties listed. It converts to the BristleconeQuorumSet with the same
+// nodes, parties and order, whose encoding is the one hashed.
+type WireBristleconeQuorumSet struct {
+	Nodes []WireBristleconeQuorumSetNode // bound KBristleconeMaxQuorumSetNodes
+	Parties []ValidatorID // bound KBristleconeMaxQuorumSetParties
+}
+
 type BristleconeOptQuorumSet = *BristleconeQuorumSet
 
 // An envelope as a validator keeps it in its own consensus snapshot: with
-// the quorum set its vote names by hash. A proposal names none.
+// the quorum set its vote names by hash. A proposal names none. Never sent:
+// a validator reads it back only from its own store.
 type BristleconeStoredEnvelope struct {
 	// #[rust(untrusted)]
 	Envelope BristleconeEnvelope
@@ -7294,6 +7335,143 @@ func (v *BristleconeQuorumSet) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%sinner_sets", name), (*_XdrVec_unbounded_BristleconeQuorumSet)(&v.Inner_sets))
 }
 func XDR_BristleconeQuorumSet(v *BristleconeQuorumSet) *BristleconeQuorumSet { return v }
+type XdrType_WireBristleconeQuorumSetNode = *WireBristleconeQuorumSetNode
+func (v *WireBristleconeQuorumSetNode) XdrPointer() interface{} { return v }
+func (WireBristleconeQuorumSetNode) XdrTypeName() string { return "WireBristleconeQuorumSetNode" }
+func (v WireBristleconeQuorumSetNode) XdrValue() interface{} { return v }
+func (v *WireBristleconeQuorumSetNode) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *WireBristleconeQuorumSetNode) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%sthreshold", name), XDR_BristleconeCount(&v.Threshold))
+	x.Marshal(x.Sprintf("%snum_parties", name), XDR_BristleconeCount(&v.Num_parties))
+	x.Marshal(x.Sprintf("%snum_inner_sets", name), XDR_BristleconeCount(&v.Num_inner_sets))
+}
+func XDR_WireBristleconeQuorumSetNode(v *WireBristleconeQuorumSetNode) *WireBristleconeQuorumSetNode { return v }
+type _XdrVec_100_WireBristleconeQuorumSetNode []WireBristleconeQuorumSetNode
+func (_XdrVec_100_WireBristleconeQuorumSetNode) XdrBound() uint32 {
+	const bound uint32 = 100 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_100_WireBristleconeQuorumSetNode) XdrCheckLen(length uint32) {
+	if length > uint32(100) {
+		XdrPanic("_XdrVec_100_WireBristleconeQuorumSetNode length %d exceeds bound 100", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_100_WireBristleconeQuorumSetNode length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_100_WireBristleconeQuorumSetNode) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_100_WireBristleconeQuorumSetNode) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(100); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]WireBristleconeQuorumSetNode, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_100_WireBristleconeQuorumSetNode) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_WireBristleconeQuorumSetNode(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_100_WireBristleconeQuorumSetNode) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 100 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_100_WireBristleconeQuorumSetNode) XdrTypeName() string { return "WireBristleconeQuorumSetNode<>" }
+func (v *_XdrVec_100_WireBristleconeQuorumSetNode) XdrPointer() interface{} { return (*[]WireBristleconeQuorumSetNode)(v) }
+func (v _XdrVec_100_WireBristleconeQuorumSetNode) XdrValue() interface{} { return ([]WireBristleconeQuorumSetNode)(v) }
+func (v *_XdrVec_100_WireBristleconeQuorumSetNode) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type _XdrVec_1000_ValidatorID []ValidatorID
+func (_XdrVec_1000_ValidatorID) XdrBound() uint32 {
+	const bound uint32 = 1000 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_1000_ValidatorID) XdrCheckLen(length uint32) {
+	if length > uint32(1000) {
+		XdrPanic("_XdrVec_1000_ValidatorID length %d exceeds bound 1000", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_1000_ValidatorID length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_1000_ValidatorID) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_1000_ValidatorID) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(1000); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]ValidatorID, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_1000_ValidatorID) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_ValidatorID(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_1000_ValidatorID) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 1000 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_1000_ValidatorID) XdrTypeName() string { return "ValidatorID<>" }
+func (v *_XdrVec_1000_ValidatorID) XdrPointer() interface{} { return (*[]ValidatorID)(v) }
+func (v _XdrVec_1000_ValidatorID) XdrValue() interface{} { return ([]ValidatorID)(v) }
+func (v *_XdrVec_1000_ValidatorID) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_WireBristleconeQuorumSet = *WireBristleconeQuorumSet
+func (v *WireBristleconeQuorumSet) XdrPointer() interface{} { return v }
+func (WireBristleconeQuorumSet) XdrTypeName() string { return "WireBristleconeQuorumSet" }
+func (v WireBristleconeQuorumSet) XdrValue() interface{} { return v }
+func (v *WireBristleconeQuorumSet) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *WireBristleconeQuorumSet) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%snodes", name), (*_XdrVec_100_WireBristleconeQuorumSetNode)(&v.Nodes))
+	x.Marshal(x.Sprintf("%sparties", name), (*_XdrVec_1000_ValidatorID)(&v.Parties))
+}
+func XDR_WireBristleconeQuorumSet(v *WireBristleconeQuorumSet) *WireBristleconeQuorumSet { return v }
 type _XdrPtr_BristleconeQuorumSet struct {
 	p **BristleconeQuorumSet
 }
