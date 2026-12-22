@@ -1783,10 +1783,17 @@ const (
 	BlockNotFound BlockLookupOutcome = 1
 )
 
+type IndexedBlock struct {
+	Value ConsensusValue
+	/// The number of transactions committed at this height: the number of refs
+	/// a complete get_transactions_by_block walk of the height returns.
+	Transaction_count uint64
+}
+
 type BlockLookupResult struct {
 	// The union discriminant Outcome selects among the following arms:
 	//   BlockFound:
-	//      Value() *ConsensusValue
+	//      Block() *IndexedBlock
 	//   default:
 	//      void
 	Outcome BlockLookupOutcome
@@ -15479,21 +15486,34 @@ func (v BlockLookupOutcome) XdrValue() interface{} { return v }
 func (v *BlockLookupOutcome) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_BlockLookupOutcome = *BlockLookupOutcome
 func XDR_BlockLookupOutcome(v *BlockLookupOutcome) *BlockLookupOutcome { return v }
+type XdrType_IndexedBlock = *IndexedBlock
+func (v *IndexedBlock) XdrPointer() interface{} { return v }
+func (IndexedBlock) XdrTypeName() string { return "IndexedBlock" }
+func (v IndexedBlock) XdrValue() interface{} { return v }
+func (v *IndexedBlock) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *IndexedBlock) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%svalue", name), XDR_ConsensusValue(&v.Value))
+	x.Marshal(x.Sprintf("%stransaction_count", name), XDR_uint64(&v.Transaction_count))
+}
+func XDR_IndexedBlock(v *IndexedBlock) *IndexedBlock { return v }
 func (_ BlockLookupResult) XdrValidTags() map[int32]bool {
 	return nil
 }
-func (u *BlockLookupResult) Value() *ConsensusValue {
+func (u *BlockLookupResult) Block() *IndexedBlock {
 	switch u.Outcome {
 	case BlockFound:
-		if v, ok := u._u.(*ConsensusValue); ok {
+		if v, ok := u._u.(*IndexedBlock); ok {
 			return v
 		} else {
-			var zero ConsensusValue
+			var zero IndexedBlock
 			u._u = &zero
 			return &zero
 		}
 	default:
-		XdrPanic("BlockLookupResult.Value accessed when Outcome == %v", u.Outcome)
+		XdrPanic("BlockLookupResult.Block accessed when Outcome == %v", u.Outcome)
 		return nil
 	}
 }
@@ -15509,7 +15529,7 @@ func (u *BlockLookupResult) XdrUnionTagName() string {
 func (u *BlockLookupResult) XdrUnionBody() XdrType {
 	switch u.Outcome {
 	case BlockFound:
-		return XDR_ConsensusValue(u.Value())
+		return XDR_IndexedBlock(u.Block())
 	default:
 		return nil
 	}
@@ -15517,7 +15537,7 @@ func (u *BlockLookupResult) XdrUnionBody() XdrType {
 func (u *BlockLookupResult) XdrUnionBodyName() string {
 	switch u.Outcome {
 	case BlockFound:
-		return "Value"
+		return "Block"
 	default:
 		return ""
 	}
@@ -15534,7 +15554,7 @@ func (u *BlockLookupResult) XdrRecurse(x XDR, name string) {
 	XDR_BlockLookupOutcome(&u.Outcome).XdrMarshal(x, x.Sprintf("%soutcome", name))
 	switch u.Outcome {
 	case BlockFound:
-		x.Marshal(x.Sprintf("%svalue", name), XDR_ConsensusValue(u.Value()))
+		x.Marshal(x.Sprintf("%sblock", name), XDR_IndexedBlock(u.Block()))
 		return
 	default:
 		return
