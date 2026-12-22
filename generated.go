@@ -3161,6 +3161,10 @@ type CoordCard struct {
 	Address_for_sched ServerAddress
 }
 
+// Absent selects from the mempool. A supplied batch, even an empty one,
+// must execute in full and in order. Only the configuration tip takes one.
+type ProposalBatch = *ParallelSignedTransactionBatch
+
 type SchedulerProposalOutcome int32
 const (
 	SchedulerProposalOK SchedulerProposalOutcome = 0
@@ -3239,27 +3243,6 @@ type SchedulerGetTipResult struct {
 	_u interface{}
 }
 
-type GenesisCeremonyRequest struct {
-	Expected_parent_height BlockHeight
-	Expected_parent_value_hash ConsensusValueHash
-	Context ProposalContext
-	Transactions ParallelSignedTransactionBatch
-}
-
-type GenesisCeremonyOutcome int32
-const (
-	GenesisCeremonyCommitted GenesisCeremonyOutcome = 0
-	GenesisCeremonyParentMismatch GenesisCeremonyOutcome = 2
-	GenesisCeremonyBatchMismatch GenesisCeremonyOutcome = 3
-	GenesisCeremonyInvalidTransaction GenesisCeremonyOutcome = 4
-	GenesisCeremonyExecutionFailed GenesisCeremonyOutcome = 5
-)
-
-type GenesisCeremonyCommit struct {
-	Db_tip DbTip
-	Proposal_txs ProposalTxs
-}
-
 type SchedulerTransactionStatus int32
 const (
 	// The transaction is not pending and has no retained outcome. Note that the
@@ -3334,27 +3317,16 @@ type SchedulerTransactionOutcome struct {
 
 type SchedulerTransactionOutcomeBatch = []SchedulerTransactionOutcome
 
-type GenesisCeremonyResult struct {
-	// The union discriminant Outcome selects among the following arms:
-	//   GenesisCeremonyCommitted:
-	//      Commit() *GenesisCeremonyCommit
-	//   default:
-	//      void
-	Outcome GenesisCeremonyOutcome
-	_u interface{}
-}
-
 type SchedulerCoord1 interface {
 	Schedulercoord_null(context.Context, ) error
 	Schedulercoord_intro_coord(context.Context, CoordCard) (CoordinatorRegistrationOutcome, error)
 	Schedulercoord_submit_unvetted(context.Context, ParallelSignedTransactionBatch) error
 	Schedulercoord_submit_vetted(context.Context, ValidatorID, ParallelSignedTransactionBatch) error
-	Schedulercoord_propose_block(context.Context, BlockID, ProposalContext) (SchedulerProposalResult, error)
+	Schedulercoord_propose_block(context.Context, BlockID, ProposalContext, ProposalBatch) (SchedulerProposalResult, error)
 	Schedulercoord_validate_block(context.Context, BlockID, Proposal) (SchedulerValidationResult, error)
 	Schedulercoord_commit_block(context.Context, BlockID, ConsensusValue) (SchedulerCommitOutcome, error)
 	Schedcoord_get_tip(context.Context, ) (SchedulerGetTipResult, error)
 	Schedcoord_load_genesis_configuration(context.Context, GenesisConfiguration) (DbSchedResult, error)
-	Schedulercoord_commit_genesis_ceremony(context.Context, GenesisCeremonyRequest) (GenesisCeremonyResult, error)
 	Schedcoord_lookup_transactions(context.Context, SignedTransactionHashBatch) (OptSignedTransactionBatch, error)
 	Schedcoord_lookup_transaction_outcomes(context.Context, TransactionHashBatch) (SchedulerTransactionOutcomeBatch, error)
 }
@@ -21992,6 +21964,85 @@ func (v *CoordCard) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%saddress_for_sched", name), XDR_ServerAddress(&v.Address_for_sched))
 }
 func XDR_CoordCard(v *CoordCard) *CoordCard { return v }
+type _XdrPtr_ParallelSignedTransactionBatch struct {
+	p **ParallelSignedTransactionBatch
+}
+type _ptrflag_ParallelSignedTransactionBatch _XdrPtr_ParallelSignedTransactionBatch
+func (v _ptrflag_ParallelSignedTransactionBatch) String() string {
+	if *v.p == nil {
+		return "nil"
+	}
+	return "non-nil"
+}
+func (v _ptrflag_ParallelSignedTransactionBatch) Scan(ss fmt.ScanState, r rune) error {
+	tok, err := ss.Token(true, func(c rune) bool {
+		return c == '-' || (c >= 'a' && c <= 'z')
+	})
+	if err != nil {
+		return err
+	}
+	switch string(tok) {
+	case "nil":
+		v.SetU32(0)
+	case "non-nil":
+		v.SetU32(1)
+	default:
+		return XdrError("ParallelSignedTransactionBatch flag should be \"nil\" or \"non-nil\"")
+	}
+	return nil
+}
+func (v _ptrflag_ParallelSignedTransactionBatch) GetU32() uint32 {
+	if *v.p == nil {
+		return 0
+	}
+	return 1
+}
+func (v _ptrflag_ParallelSignedTransactionBatch) SetU32(nv uint32) {
+	switch nv {
+	case 0:
+		*v.p = nil
+	case 1:
+		if *v.p == nil {
+			*v.p = new(ParallelSignedTransactionBatch)
+		}
+	default:
+		XdrPanic("*ParallelSignedTransactionBatch present flag value %d should be 0 or 1", nv)
+	}
+}
+func (_ptrflag_ParallelSignedTransactionBatch) XdrTypeName() string { return "ParallelSignedTransactionBatch?" }
+func (v _ptrflag_ParallelSignedTransactionBatch) XdrPointer() interface{} { return nil }
+func (v _ptrflag_ParallelSignedTransactionBatch) XdrValue() interface{} { return v.GetU32() != 0 }
+func (v _ptrflag_ParallelSignedTransactionBatch) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v _ptrflag_ParallelSignedTransactionBatch) XdrBound() uint32 { return 1 }
+func (v _XdrPtr_ParallelSignedTransactionBatch) GetPresent() bool { return *v.p != nil }
+func (v _XdrPtr_ParallelSignedTransactionBatch) SetPresent(present bool) {
+	if !present {
+		*v.p = nil
+	} else if *v.p == nil {
+		*v.p = new(ParallelSignedTransactionBatch)
+	}
+}
+func (v _XdrPtr_ParallelSignedTransactionBatch) XdrMarshalValue(x XDR, name string) {
+	if *v.p != nil {
+		XDR_ParallelSignedTransactionBatch(*v.p).XdrMarshal(x, name)
+	}
+}
+func (v _XdrPtr_ParallelSignedTransactionBatch) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v _XdrPtr_ParallelSignedTransactionBatch) XdrRecurse(x XDR, name string) {
+	x.Marshal(name, _ptrflag_ParallelSignedTransactionBatch(v))
+	v.XdrMarshalValue(x, name)
+}
+func (_XdrPtr_ParallelSignedTransactionBatch) XdrTypeName() string { return "ParallelSignedTransactionBatch*" }
+func (v _XdrPtr_ParallelSignedTransactionBatch) XdrPointer() interface{} { return v.p }
+func (v _XdrPtr_ParallelSignedTransactionBatch) XdrValue() interface{} { return *v.p }
+type XdrType_ProposalBatch struct {
+	_XdrPtr_ParallelSignedTransactionBatch
+}
+func XDR_ProposalBatch(v *ProposalBatch) XdrType_ProposalBatch {
+	return XdrType_ProposalBatch{_XdrPtr_ParallelSignedTransactionBatch{v}}
+}
+func (XdrType_ProposalBatch) XdrTypeName() string { return "ProposalBatch" }
+func (v XdrType_ProposalBatch) XdrUnwrap() XdrType { return v._XdrPtr_ParallelSignedTransactionBatch }
 var _XdrNames_SchedulerProposalOutcome = map[int32]string{
 	int32(SchedulerProposalOK): "SchedulerProposalOK",
 	int32(SchedulerProposalError): "SchedulerProposalError",
@@ -22452,82 +22503,6 @@ func (u *SchedulerGetTipResult) XdrRecurse(x XDR, name string) {
 	XdrPanic("invalid Outcome (%v) in SchedulerGetTipResult", u.Outcome)
 }
 func XDR_SchedulerGetTipResult(v *SchedulerGetTipResult) *SchedulerGetTipResult { return v}
-type XdrType_GenesisCeremonyRequest = *GenesisCeremonyRequest
-func (v *GenesisCeremonyRequest) XdrPointer() interface{} { return v }
-func (GenesisCeremonyRequest) XdrTypeName() string { return "GenesisCeremonyRequest" }
-func (v GenesisCeremonyRequest) XdrValue() interface{} { return v }
-func (v *GenesisCeremonyRequest) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v *GenesisCeremonyRequest) XdrRecurse(x XDR, name string) {
-	if name != "" {
-		name = x.Sprintf("%s.", name)
-	}
-	x.Marshal(x.Sprintf("%sexpected_parent_height", name), XDR_BlockHeight(&v.Expected_parent_height))
-	x.Marshal(x.Sprintf("%sexpected_parent_value_hash", name), XDR_ConsensusValueHash(&v.Expected_parent_value_hash))
-	x.Marshal(x.Sprintf("%scontext", name), XDR_ProposalContext(&v.Context))
-	x.Marshal(x.Sprintf("%stransactions", name), XDR_ParallelSignedTransactionBatch(&v.Transactions))
-}
-func XDR_GenesisCeremonyRequest(v *GenesisCeremonyRequest) *GenesisCeremonyRequest { return v }
-var _XdrNames_GenesisCeremonyOutcome = map[int32]string{
-	int32(GenesisCeremonyCommitted): "GenesisCeremonyCommitted",
-	int32(GenesisCeremonyParentMismatch): "GenesisCeremonyParentMismatch",
-	int32(GenesisCeremonyBatchMismatch): "GenesisCeremonyBatchMismatch",
-	int32(GenesisCeremonyInvalidTransaction): "GenesisCeremonyInvalidTransaction",
-	int32(GenesisCeremonyExecutionFailed): "GenesisCeremonyExecutionFailed",
-}
-var _XdrValues_GenesisCeremonyOutcome = map[string]int32{
-	"GenesisCeremonyCommitted": int32(GenesisCeremonyCommitted),
-	"GenesisCeremonyParentMismatch": int32(GenesisCeremonyParentMismatch),
-	"GenesisCeremonyBatchMismatch": int32(GenesisCeremonyBatchMismatch),
-	"GenesisCeremonyInvalidTransaction": int32(GenesisCeremonyInvalidTransaction),
-	"GenesisCeremonyExecutionFailed": int32(GenesisCeremonyExecutionFailed),
-}
-func (GenesisCeremonyOutcome) XdrEnumNames() map[int32]string {
-	return _XdrNames_GenesisCeremonyOutcome
-}
-func (v GenesisCeremonyOutcome) String() string {
-	if s, ok := _XdrNames_GenesisCeremonyOutcome[int32(v)]; ok {
-		return s
-	}
-	return fmt.Sprintf("GenesisCeremonyOutcome#%d", v)
-}
-func (v *GenesisCeremonyOutcome) Scan(ss fmt.ScanState, _ rune) error {
-	if tok, err := ss.Token(true, XdrSymChar); err != nil {
-		return err
-	} else {
-		stok := string(tok)
-		if val, ok := _XdrValues_GenesisCeremonyOutcome[stok]; ok {
-			*v = GenesisCeremonyOutcome(val)
-			return nil
-		} else if stok == "GenesisCeremonyOutcome" {
-			if n, err := fmt.Fscanf(ss, "#%d", (*int32)(v));
-				n == 1 && err == nil {
-				return nil
-			}
-		}
-		return XdrError(fmt.Sprintf("%s is not a valid GenesisCeremonyOutcome.", stok))
-	}
-}
-func (v GenesisCeremonyOutcome) GetU32() uint32 { return uint32(v) }
-func (v *GenesisCeremonyOutcome) SetU32(n uint32) { *v = GenesisCeremonyOutcome(n) }
-func (v *GenesisCeremonyOutcome) XdrPointer() interface{} { return v }
-func (GenesisCeremonyOutcome) XdrTypeName() string { return "GenesisCeremonyOutcome" }
-func (v GenesisCeremonyOutcome) XdrValue() interface{} { return v }
-func (v *GenesisCeremonyOutcome) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-type XdrType_GenesisCeremonyOutcome = *GenesisCeremonyOutcome
-func XDR_GenesisCeremonyOutcome(v *GenesisCeremonyOutcome) *GenesisCeremonyOutcome { return v }
-type XdrType_GenesisCeremonyCommit = *GenesisCeremonyCommit
-func (v *GenesisCeremonyCommit) XdrPointer() interface{} { return v }
-func (GenesisCeremonyCommit) XdrTypeName() string { return "GenesisCeremonyCommit" }
-func (v GenesisCeremonyCommit) XdrValue() interface{} { return v }
-func (v *GenesisCeremonyCommit) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v *GenesisCeremonyCommit) XdrRecurse(x XDR, name string) {
-	if name != "" {
-		name = x.Sprintf("%s.", name)
-	}
-	x.Marshal(x.Sprintf("%sdb_tip", name), XDR_DbTip(&v.Db_tip))
-	x.Marshal(x.Sprintf("%sproposal_txs", name), XDR_ProposalTxs(&v.Proposal_txs))
-}
-func XDR_GenesisCeremonyCommit(v *GenesisCeremonyCommit) *GenesisCeremonyCommit { return v }
 var _XdrNames_SchedulerTransactionStatus = map[int32]string{
 	int32(SchedulerTransactionNotFound): "SchedulerTransactionNotFound",
 	int32(SchedulerTransactionPending): "SchedulerTransactionPending",
@@ -22753,68 +22728,6 @@ func XDR_SchedulerTransactionOutcomeBatch(v *SchedulerTransactionOutcomeBatch) X
 }
 func (XdrType_SchedulerTransactionOutcomeBatch) XdrTypeName() string { return "SchedulerTransactionOutcomeBatch" }
 func (v XdrType_SchedulerTransactionOutcomeBatch) XdrUnwrap() XdrType { return v._XdrVec_unbounded_SchedulerTransactionOutcome }
-func (_ GenesisCeremonyResult) XdrValidTags() map[int32]bool {
-	return nil
-}
-func (u *GenesisCeremonyResult) Commit() *GenesisCeremonyCommit {
-	switch u.Outcome {
-	case GenesisCeremonyCommitted:
-		if v, ok := u._u.(*GenesisCeremonyCommit); ok {
-			return v
-		} else {
-			var zero GenesisCeremonyCommit
-			u._u = &zero
-			return &zero
-		}
-	default:
-		XdrPanic("GenesisCeremonyResult.Commit accessed when Outcome == %v", u.Outcome)
-		return nil
-	}
-}
-func (u GenesisCeremonyResult) XdrValid() bool {
-	return true
-}
-func (u *GenesisCeremonyResult) XdrUnionTag() XdrNum32 {
-	return XDR_GenesisCeremonyOutcome(&u.Outcome)
-}
-func (u *GenesisCeremonyResult) XdrUnionTagName() string {
-	return "Outcome"
-}
-func (u *GenesisCeremonyResult) XdrUnionBody() XdrType {
-	switch u.Outcome {
-	case GenesisCeremonyCommitted:
-		return XDR_GenesisCeremonyCommit(u.Commit())
-	default:
-		return nil
-	}
-}
-func (u *GenesisCeremonyResult) XdrUnionBodyName() string {
-	switch u.Outcome {
-	case GenesisCeremonyCommitted:
-		return "Commit"
-	default:
-		return ""
-	}
-}
-type XdrType_GenesisCeremonyResult = *GenesisCeremonyResult
-func (v *GenesisCeremonyResult) XdrPointer() interface{} { return v }
-func (GenesisCeremonyResult) XdrTypeName() string { return "GenesisCeremonyResult" }
-func (v GenesisCeremonyResult) XdrValue() interface{} { return v }
-func (v *GenesisCeremonyResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (u *GenesisCeremonyResult) XdrRecurse(x XDR, name string) {
-	if name != "" {
-		name = x.Sprintf("%s.", name)
-	}
-	XDR_GenesisCeremonyOutcome(&u.Outcome).XdrMarshal(x, x.Sprintf("%soutcome", name))
-	switch u.Outcome {
-	case GenesisCeremonyCommitted:
-		x.Marshal(x.Sprintf("%scommit", name), XDR_GenesisCeremonyCommit(u.Commit()))
-		return
-	default:
-		return
-	}
-}
-func XDR_GenesisCeremonyResult(v *GenesisCeremonyResult) *GenesisCeremonyResult { return v}
 
 type xdrProc_Schedulercoord_null struct {
 	Arg *XdrVoid
@@ -23021,6 +22934,7 @@ var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_submit_vetted{} // XXX
 type xdrProcArg_Schedulercoord_propose_block struct {
 	a1 *BlockID
 	a2 *ProposalContext
+	a3 *ProposalBatch
 }
 func (v *xdrProcArg_Schedulercoord_propose_block) XdrPointer() interface{} { return v }
 func (xdrProcArg_Schedulercoord_propose_block) XdrTypeName() string { return "xdrProcArg_Schedulercoord_propose_block" }
@@ -23034,6 +22948,8 @@ func (v *xdrProcArg_Schedulercoord_propose_block) XdrRecurse(x XDR, name string)
 	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
 	if v.a2 == nil { v.a2 = new(ProposalContext) }
 	XDR_ProposalContext(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+	if v.a3 == nil { v.a3 = new(ProposalBatch) }
+	XDR_ProposalBatch(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
 }
 func XDR_xdrProcArg_Schedulercoord_propose_block(v *xdrProcArg_Schedulercoord_propose_block) *xdrProcArg_Schedulercoord_propose_block { return v }
 var _ XdrType = &xdrProcArg_Schedulercoord_propose_block{} // XXX
@@ -23044,7 +22960,7 @@ type xdrProc_Schedulercoord_propose_block struct {
 }
 func (xdrProc_Schedulercoord_propose_block) Prog() uint32 { return 1986466065 }
 func (xdrProc_Schedulercoord_propose_block) Vers() uint32 { return 1 }
-func (xdrProc_Schedulercoord_propose_block) Proc() uint32 { return 4 }
+func (xdrProc_Schedulercoord_propose_block) Proc() uint32 { return 11 }
 func (xdrProc_Schedulercoord_propose_block) ProgName() string { return "SchedulerCoord" }
 func (xdrProc_Schedulercoord_propose_block) VersName() string { return "SchedulerCoord1" }
 func (xdrProc_Schedulercoord_propose_block) ProcName() string { return "schedulercoord_propose_block" }
@@ -23076,7 +22992,7 @@ func (p *xdrSrvProc_Schedulercoord_propose_block) SetContext(ctx context.Context
 	p.Ctx = ctx
 }
 func (p *xdrSrvProc_Schedulercoord_propose_block) Do() {
-	r, err := p.Srv.Schedulercoord_propose_block(p.Ctx, *p.Arg.a1, *p.Arg.a2)
+	r, err := p.Srv.Schedulercoord_propose_block(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3)
 	p.Res = &r
 
 	if err != nil {
@@ -23313,53 +23229,6 @@ func (p *xdrSrvProc_Schedcoord_load_genesis_configuration) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Schedcoord_load_genesis_configuration{} // XXX
 
-type xdrProc_Schedulercoord_commit_genesis_ceremony struct {
-	Arg *GenesisCeremonyRequest
-	Res *GenesisCeremonyResult
-}
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) Prog() uint32 { return 1986466065 }
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) Vers() uint32 { return 1 }
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) Proc() uint32 { return 10 }
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) ProgName() string { return "SchedulerCoord" }
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) VersName() string { return "SchedulerCoord1" }
-func (xdrProc_Schedulercoord_commit_genesis_ceremony) ProcName() string { return "schedulercoord_commit_genesis_ceremony" }
-func (p *xdrProc_Schedulercoord_commit_genesis_ceremony) GetArg() XdrType {
-	if p.Arg == nil {
-		p.Arg = new(GenesisCeremonyRequest)
-	}
-	return XDR_GenesisCeremonyRequest(p.Arg)
-}
-func (p *xdrProc_Schedulercoord_commit_genesis_ceremony) GetRes() XdrType {
-	if p.Res == nil {
-		p.Res = new(GenesisCeremonyResult)
-	}
-	return XDR_GenesisCeremonyResult(p.Res)
-}
-var _ XdrProc = &xdrProc_Schedulercoord_commit_genesis_ceremony{} // XXX
-
-type xdrSrvProc_Schedulercoord_commit_genesis_ceremony struct {
-	xdrProc_Schedulercoord_commit_genesis_ceremony
-	Srv SchedulerCoord1
-	Ctx context.Context
-}
-func (p *xdrSrvProc_Schedulercoord_commit_genesis_ceremony) SetContext(ctx context.Context) {
-	if wc, ok := p.Srv.(interface {
-		WithContext(context.Context) SchedulerCoord1
-	}); ok {
-		p.Srv = wc.WithContext(ctx)
-	}
-	p.Ctx = ctx
-}
-func (p *xdrSrvProc_Schedulercoord_commit_genesis_ceremony) Do() {
-	r, err := p.Srv.Schedulercoord_commit_genesis_ceremony(p.Ctx, *p.Arg)
-	p.Res = &r
-
-	if err != nil {
-		panic(err)
-	}
-}
-var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_commit_genesis_ceremony{} // XXX
-
 type xdrProc_Schedcoord_lookup_transactions struct {
 	Arg *SignedTransactionHashBatch
 	Res *OptSignedTransactionBatch
@@ -23465,7 +23334,7 @@ func init() {
 			return &xdrProc_Schedulercoord_submit_unvetted{}
 		case 3:
 			return &xdrProc_Schedulercoord_submit_vetted{}
-		case 4:
+		case 11:
 			return &xdrProc_Schedulercoord_propose_block{}
 		case 5:
 			return &xdrProc_Schedulercoord_validate_block{}
@@ -23475,8 +23344,6 @@ func init() {
 			return &xdrProc_Schedcoord_get_tip{}
 		case 8:
 			return &xdrProc_Schedcoord_load_genesis_configuration{}
-		case 10:
-			return &xdrProc_Schedulercoord_commit_genesis_ceremony{}
 		case 100:
 			return &xdrProc_Schedcoord_lookup_transactions{}
 		case 101:
@@ -23503,7 +23370,7 @@ func (s SchedulerCoord1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Schedulercoord_submit_unvetted{ Srv: s.Srv }
 	case 3:  // schedulercoord_submit_vetted
 		return &xdrSrvProc_Schedulercoord_submit_vetted{ Srv: s.Srv }
-	case 4:  // schedulercoord_propose_block
+	case 11:  // schedulercoord_propose_block
 		return &xdrSrvProc_Schedulercoord_propose_block{ Srv: s.Srv }
 	case 5:  // schedulercoord_validate_block
 		return &xdrSrvProc_Schedulercoord_validate_block{ Srv: s.Srv }
@@ -23513,8 +23380,6 @@ func (s SchedulerCoord1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Schedcoord_get_tip{ Srv: s.Srv }
 	case 8:  // schedcoord_load_genesis_configuration
 		return &xdrSrvProc_Schedcoord_load_genesis_configuration{ Srv: s.Srv }
-	case 10:  // schedulercoord_commit_genesis_ceremony
-		return &xdrSrvProc_Schedulercoord_commit_genesis_ceremony{ Srv: s.Srv }
 	case 100:  // schedcoord_lookup_transactions
 		return &xdrSrvProc_Schedcoord_lookup_transactions{ Srv: s.Srv }
 	case 101:  // schedcoord_lookup_transaction_outcomes
@@ -23567,11 +23432,12 @@ func (c SchedulerCoord1_Client) Schedulercoord_submit_vetted(ctx context.Context
 	}
 	return nil
 }
-func (c SchedulerCoord1_Client) Schedulercoord_propose_block(ctx context.Context, a1 BlockID, a2 ProposalContext) (r SchedulerProposalResult, _ error) {
+func (c SchedulerCoord1_Client) Schedulercoord_propose_block(ctx context.Context, a1 BlockID, a2 ProposalContext, a3 ProposalBatch) (r SchedulerProposalResult, _ error) {
 	var proc xdrProc_Schedulercoord_propose_block
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
+	proc.Arg.a3 = &a3
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
@@ -23606,14 +23472,6 @@ func (c SchedulerCoord1_Client) Schedcoord_get_tip(ctx context.Context, ) (r Sch
 }
 func (c SchedulerCoord1_Client) Schedcoord_load_genesis_configuration(ctx context.Context, a1 GenesisConfiguration) (r DbSchedResult, _ error) {
 	var proc xdrProc_Schedcoord_load_genesis_configuration
-	proc.Arg = &a1
-	if err := c.Send.SendCall(ctx, &proc); err != nil {
-		return r, err
-	}
-	return *proc.Res, nil
-}
-func (c SchedulerCoord1_Client) Schedulercoord_commit_genesis_ceremony(ctx context.Context, a1 GenesisCeremonyRequest) (r GenesisCeremonyResult, _ error) {
-	var proc xdrProc_Schedulercoord_commit_genesis_ceremony
 	proc.Arg = &a1
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
