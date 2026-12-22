@@ -3161,10 +3161,6 @@ type CoordCard struct {
 	Address_for_sched ServerAddress
 }
 
-// Absent selects from the mempool. A supplied batch, even an empty one,
-// must execute in full and in order. Only the configuration tip takes one.
-type ProposalBatch = *ParallelSignedTransactionBatch
-
 type SchedulerProposalOutcome int32
 const (
 	SchedulerProposalOK SchedulerProposalOutcome = 0
@@ -3202,7 +3198,22 @@ const (
 	SchedulerValidationMalformed SchedulerValidationOutcome = 7
 )
 
+// Execution inputs only. The scheduler checks network_hash and block_height
+// against the parent's network and successor height. At height one both
+// batches have one segment if nonempty, and each transaction has an empty
+// NondeterministicProposalData record.
+type SchedulerValidationInput struct {
+	Network_hash NetworkHash
+	Block_height BlockHeight
+	Context ProposalContext
+	Transactions ProposalTxs
+}
+
 type SchedulerValidationBlock struct {
+	// The scheduler computes the roots and fills in the checked context.
+	// The coordinator compares the complete header before accepting a peer's
+	// proposal, or uses it to construct genesis.
+	Header ProposalHeader
 	Block_id BlockID
 	Signed_transactions ParallelSignedTransactionBatch
 }
@@ -3322,8 +3333,9 @@ type SchedulerCoord1 interface {
 	Schedulercoord_intro_coord(context.Context, CoordCard) (CoordinatorRegistrationOutcome, error)
 	Schedulercoord_submit_unvetted(context.Context, ParallelSignedTransactionBatch) error
 	Schedulercoord_submit_vetted(context.Context, ValidatorID, ParallelSignedTransactionBatch) error
-	Schedulercoord_propose_block(context.Context, BlockID, ProposalContext, ProposalBatch) (SchedulerProposalResult, error)
-	Schedulercoord_validate_block(context.Context, BlockID, Proposal) (SchedulerValidationResult, error)
+	Schedulercoord_propose_block(context.Context, BlockID, ProposalContext) (SchedulerProposalResult, error)
+	Schedulercoord_validate_block(context.Context, BlockID, SchedulerValidationInput) (SchedulerValidationResult, error)
+	Schedulercoord_discard_block(context.Context, BlockID) error
 	Schedulercoord_commit_block(context.Context, BlockID, ConsensusValue) (SchedulerCommitOutcome, error)
 	Schedcoord_get_tip(context.Context, ) (SchedulerGetTipResult, error)
 	Schedcoord_load_genesis_configuration(context.Context, GenesisConfiguration) (DbSchedResult, error)
@@ -21964,85 +21976,6 @@ func (v *CoordCard) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%saddress_for_sched", name), XDR_ServerAddress(&v.Address_for_sched))
 }
 func XDR_CoordCard(v *CoordCard) *CoordCard { return v }
-type _XdrPtr_ParallelSignedTransactionBatch struct {
-	p **ParallelSignedTransactionBatch
-}
-type _ptrflag_ParallelSignedTransactionBatch _XdrPtr_ParallelSignedTransactionBatch
-func (v _ptrflag_ParallelSignedTransactionBatch) String() string {
-	if *v.p == nil {
-		return "nil"
-	}
-	return "non-nil"
-}
-func (v _ptrflag_ParallelSignedTransactionBatch) Scan(ss fmt.ScanState, r rune) error {
-	tok, err := ss.Token(true, func(c rune) bool {
-		return c == '-' || (c >= 'a' && c <= 'z')
-	})
-	if err != nil {
-		return err
-	}
-	switch string(tok) {
-	case "nil":
-		v.SetU32(0)
-	case "non-nil":
-		v.SetU32(1)
-	default:
-		return XdrError("ParallelSignedTransactionBatch flag should be \"nil\" or \"non-nil\"")
-	}
-	return nil
-}
-func (v _ptrflag_ParallelSignedTransactionBatch) GetU32() uint32 {
-	if *v.p == nil {
-		return 0
-	}
-	return 1
-}
-func (v _ptrflag_ParallelSignedTransactionBatch) SetU32(nv uint32) {
-	switch nv {
-	case 0:
-		*v.p = nil
-	case 1:
-		if *v.p == nil {
-			*v.p = new(ParallelSignedTransactionBatch)
-		}
-	default:
-		XdrPanic("*ParallelSignedTransactionBatch present flag value %d should be 0 or 1", nv)
-	}
-}
-func (_ptrflag_ParallelSignedTransactionBatch) XdrTypeName() string { return "ParallelSignedTransactionBatch?" }
-func (v _ptrflag_ParallelSignedTransactionBatch) XdrPointer() interface{} { return nil }
-func (v _ptrflag_ParallelSignedTransactionBatch) XdrValue() interface{} { return v.GetU32() != 0 }
-func (v _ptrflag_ParallelSignedTransactionBatch) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _ptrflag_ParallelSignedTransactionBatch) XdrBound() uint32 { return 1 }
-func (v _XdrPtr_ParallelSignedTransactionBatch) GetPresent() bool { return *v.p != nil }
-func (v _XdrPtr_ParallelSignedTransactionBatch) SetPresent(present bool) {
-	if !present {
-		*v.p = nil
-	} else if *v.p == nil {
-		*v.p = new(ParallelSignedTransactionBatch)
-	}
-}
-func (v _XdrPtr_ParallelSignedTransactionBatch) XdrMarshalValue(x XDR, name string) {
-	if *v.p != nil {
-		XDR_ParallelSignedTransactionBatch(*v.p).XdrMarshal(x, name)
-	}
-}
-func (v _XdrPtr_ParallelSignedTransactionBatch) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
-func (v _XdrPtr_ParallelSignedTransactionBatch) XdrRecurse(x XDR, name string) {
-	x.Marshal(name, _ptrflag_ParallelSignedTransactionBatch(v))
-	v.XdrMarshalValue(x, name)
-}
-func (_XdrPtr_ParallelSignedTransactionBatch) XdrTypeName() string { return "ParallelSignedTransactionBatch*" }
-func (v _XdrPtr_ParallelSignedTransactionBatch) XdrPointer() interface{} { return v.p }
-func (v _XdrPtr_ParallelSignedTransactionBatch) XdrValue() interface{} { return *v.p }
-type XdrType_ProposalBatch struct {
-	_XdrPtr_ParallelSignedTransactionBatch
-}
-func XDR_ProposalBatch(v *ProposalBatch) XdrType_ProposalBatch {
-	return XdrType_ProposalBatch{_XdrPtr_ParallelSignedTransactionBatch{v}}
-}
-func (XdrType_ProposalBatch) XdrTypeName() string { return "ProposalBatch" }
-func (v XdrType_ProposalBatch) XdrUnwrap() XdrType { return v._XdrPtr_ParallelSignedTransactionBatch }
 var _XdrNames_SchedulerProposalOutcome = map[int32]string{
 	int32(SchedulerProposalOK): "SchedulerProposalOK",
 	int32(SchedulerProposalError): "SchedulerProposalError",
@@ -22226,6 +22159,21 @@ func (v SchedulerValidationOutcome) XdrValue() interface{} { return v }
 func (v *SchedulerValidationOutcome) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_SchedulerValidationOutcome = *SchedulerValidationOutcome
 func XDR_SchedulerValidationOutcome(v *SchedulerValidationOutcome) *SchedulerValidationOutcome { return v }
+type XdrType_SchedulerValidationInput = *SchedulerValidationInput
+func (v *SchedulerValidationInput) XdrPointer() interface{} { return v }
+func (SchedulerValidationInput) XdrTypeName() string { return "SchedulerValidationInput" }
+func (v SchedulerValidationInput) XdrValue() interface{} { return v }
+func (v *SchedulerValidationInput) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *SchedulerValidationInput) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%snetwork_hash", name), XDR_NetworkHash(&v.Network_hash))
+	x.Marshal(x.Sprintf("%sblock_height", name), XDR_BlockHeight(&v.Block_height))
+	x.Marshal(x.Sprintf("%scontext", name), XDR_ProposalContext(&v.Context))
+	x.Marshal(x.Sprintf("%stransactions", name), XDR_ProposalTxs(&v.Transactions))
+}
+func XDR_SchedulerValidationInput(v *SchedulerValidationInput) *SchedulerValidationInput { return v }
 type XdrType_SchedulerValidationBlock = *SchedulerValidationBlock
 func (v *SchedulerValidationBlock) XdrPointer() interface{} { return v }
 func (SchedulerValidationBlock) XdrTypeName() string { return "SchedulerValidationBlock" }
@@ -22235,6 +22183,7 @@ func (v *SchedulerValidationBlock) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
+	x.Marshal(x.Sprintf("%sheader", name), XDR_ProposalHeader(&v.Header))
 	x.Marshal(x.Sprintf("%sblock_id", name), XDR_BlockID(&v.Block_id))
 	x.Marshal(x.Sprintf("%ssigned_transactions", name), XDR_ParallelSignedTransactionBatch(&v.Signed_transactions))
 }
@@ -22934,7 +22883,6 @@ var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_submit_vetted{} // XXX
 type xdrProcArg_Schedulercoord_propose_block struct {
 	a1 *BlockID
 	a2 *ProposalContext
-	a3 *ProposalBatch
 }
 func (v *xdrProcArg_Schedulercoord_propose_block) XdrPointer() interface{} { return v }
 func (xdrProcArg_Schedulercoord_propose_block) XdrTypeName() string { return "xdrProcArg_Schedulercoord_propose_block" }
@@ -22948,8 +22896,6 @@ func (v *xdrProcArg_Schedulercoord_propose_block) XdrRecurse(x XDR, name string)
 	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
 	if v.a2 == nil { v.a2 = new(ProposalContext) }
 	XDR_ProposalContext(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
-	if v.a3 == nil { v.a3 = new(ProposalBatch) }
-	XDR_ProposalBatch(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
 }
 func XDR_xdrProcArg_Schedulercoord_propose_block(v *xdrProcArg_Schedulercoord_propose_block) *xdrProcArg_Schedulercoord_propose_block { return v }
 var _ XdrType = &xdrProcArg_Schedulercoord_propose_block{} // XXX
@@ -22960,7 +22906,7 @@ type xdrProc_Schedulercoord_propose_block struct {
 }
 func (xdrProc_Schedulercoord_propose_block) Prog() uint32 { return 1986466065 }
 func (xdrProc_Schedulercoord_propose_block) Vers() uint32 { return 1 }
-func (xdrProc_Schedulercoord_propose_block) Proc() uint32 { return 11 }
+func (xdrProc_Schedulercoord_propose_block) Proc() uint32 { return 4 }
 func (xdrProc_Schedulercoord_propose_block) ProgName() string { return "SchedulerCoord" }
 func (xdrProc_Schedulercoord_propose_block) VersName() string { return "SchedulerCoord1" }
 func (xdrProc_Schedulercoord_propose_block) ProcName() string { return "schedulercoord_propose_block" }
@@ -22992,7 +22938,7 @@ func (p *xdrSrvProc_Schedulercoord_propose_block) SetContext(ctx context.Context
 	p.Ctx = ctx
 }
 func (p *xdrSrvProc_Schedulercoord_propose_block) Do() {
-	r, err := p.Srv.Schedulercoord_propose_block(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3)
+	r, err := p.Srv.Schedulercoord_propose_block(p.Ctx, *p.Arg.a1, *p.Arg.a2)
 	p.Res = &r
 
 	if err != nil {
@@ -23003,7 +22949,7 @@ var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_propose_block{} // XXX
 
 type xdrProcArg_Schedulercoord_validate_block struct {
 	a1 *BlockID
-	a2 *Proposal
+	a2 *SchedulerValidationInput
 }
 func (v *xdrProcArg_Schedulercoord_validate_block) XdrPointer() interface{} { return v }
 func (xdrProcArg_Schedulercoord_validate_block) XdrTypeName() string { return "xdrProcArg_Schedulercoord_validate_block" }
@@ -23015,8 +22961,8 @@ func (v *xdrProcArg_Schedulercoord_validate_block) XdrRecurse(x XDR, name string
 	}
 	if v.a1 == nil { v.a1 = new(BlockID) }
 	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
-	if v.a2 == nil { v.a2 = new(Proposal) }
-	XDR_Proposal(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+	if v.a2 == nil { v.a2 = new(SchedulerValidationInput) }
+	XDR_SchedulerValidationInput(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
 }
 func XDR_xdrProcArg_Schedulercoord_validate_block(v *xdrProcArg_Schedulercoord_validate_block) *xdrProcArg_Schedulercoord_validate_block { return v }
 var _ XdrType = &xdrProcArg_Schedulercoord_validate_block{} // XXX
@@ -23027,7 +22973,7 @@ type xdrProc_Schedulercoord_validate_block struct {
 }
 func (xdrProc_Schedulercoord_validate_block) Prog() uint32 { return 1986466065 }
 func (xdrProc_Schedulercoord_validate_block) Vers() uint32 { return 1 }
-func (xdrProc_Schedulercoord_validate_block) Proc() uint32 { return 5 }
+func (xdrProc_Schedulercoord_validate_block) Proc() uint32 { return 11 }
 func (xdrProc_Schedulercoord_validate_block) ProgName() string { return "SchedulerCoord" }
 func (xdrProc_Schedulercoord_validate_block) VersName() string { return "SchedulerCoord1" }
 func (xdrProc_Schedulercoord_validate_block) ProcName() string { return "schedulercoord_validate_block" }
@@ -23067,6 +23013,51 @@ func (p *xdrSrvProc_Schedulercoord_validate_block) Do() {
 	}
 }
 var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_validate_block{} // XXX
+
+type xdrProc_Schedulercoord_discard_block struct {
+	Arg *BlockID
+	Res *XdrVoid
+}
+func (xdrProc_Schedulercoord_discard_block) Prog() uint32 { return 1986466065 }
+func (xdrProc_Schedulercoord_discard_block) Vers() uint32 { return 1 }
+func (xdrProc_Schedulercoord_discard_block) Proc() uint32 { return 12 }
+func (xdrProc_Schedulercoord_discard_block) ProgName() string { return "SchedulerCoord" }
+func (xdrProc_Schedulercoord_discard_block) VersName() string { return "SchedulerCoord1" }
+func (xdrProc_Schedulercoord_discard_block) ProcName() string { return "schedulercoord_discard_block" }
+func (p *xdrProc_Schedulercoord_discard_block) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(BlockID)
+	}
+	return XDR_BlockID(p.Arg)
+}
+func (p *xdrProc_Schedulercoord_discard_block) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(XdrVoid)
+	}
+	return XDR_XdrVoid(p.Res)
+}
+var _ XdrProc = &xdrProc_Schedulercoord_discard_block{} // XXX
+
+type xdrSrvProc_Schedulercoord_discard_block struct {
+	xdrProc_Schedulercoord_discard_block
+	Srv SchedulerCoord1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Schedulercoord_discard_block) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) SchedulerCoord1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Schedulercoord_discard_block) Do() {
+	err := p.Srv.Schedulercoord_discard_block(p.Ctx, *p.Arg)
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Schedulercoord_discard_block{} // XXX
 
 type xdrProcArg_Schedulercoord_commit_block struct {
 	a1 *BlockID
@@ -23334,10 +23325,12 @@ func init() {
 			return &xdrProc_Schedulercoord_submit_unvetted{}
 		case 3:
 			return &xdrProc_Schedulercoord_submit_vetted{}
-		case 11:
+		case 4:
 			return &xdrProc_Schedulercoord_propose_block{}
-		case 5:
+		case 11:
 			return &xdrProc_Schedulercoord_validate_block{}
+		case 12:
+			return &xdrProc_Schedulercoord_discard_block{}
 		case 6:
 			return &xdrProc_Schedulercoord_commit_block{}
 		case 7:
@@ -23370,10 +23363,12 @@ func (s SchedulerCoord1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Schedulercoord_submit_unvetted{ Srv: s.Srv }
 	case 3:  // schedulercoord_submit_vetted
 		return &xdrSrvProc_Schedulercoord_submit_vetted{ Srv: s.Srv }
-	case 11:  // schedulercoord_propose_block
+	case 4:  // schedulercoord_propose_block
 		return &xdrSrvProc_Schedulercoord_propose_block{ Srv: s.Srv }
-	case 5:  // schedulercoord_validate_block
+	case 11:  // schedulercoord_validate_block
 		return &xdrSrvProc_Schedulercoord_validate_block{ Srv: s.Srv }
+	case 12:  // schedulercoord_discard_block
+		return &xdrSrvProc_Schedulercoord_discard_block{ Srv: s.Srv }
 	case 6:  // schedulercoord_commit_block
 		return &xdrSrvProc_Schedulercoord_commit_block{ Srv: s.Srv }
 	case 7:  // schedcoord_get_tip
@@ -23432,18 +23427,17 @@ func (c SchedulerCoord1_Client) Schedulercoord_submit_vetted(ctx context.Context
 	}
 	return nil
 }
-func (c SchedulerCoord1_Client) Schedulercoord_propose_block(ctx context.Context, a1 BlockID, a2 ProposalContext, a3 ProposalBatch) (r SchedulerProposalResult, _ error) {
+func (c SchedulerCoord1_Client) Schedulercoord_propose_block(ctx context.Context, a1 BlockID, a2 ProposalContext) (r SchedulerProposalResult, _ error) {
 	var proc xdrProc_Schedulercoord_propose_block
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
-	proc.Arg.a3 = &a3
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
 	return *proc.Res, nil
 }
-func (c SchedulerCoord1_Client) Schedulercoord_validate_block(ctx context.Context, a1 BlockID, a2 Proposal) (r SchedulerValidationResult, _ error) {
+func (c SchedulerCoord1_Client) Schedulercoord_validate_block(ctx context.Context, a1 BlockID, a2 SchedulerValidationInput) (r SchedulerValidationResult, _ error) {
 	var proc xdrProc_Schedulercoord_validate_block
 	proc.GetArg()
 	proc.Arg.a1 = &a1
@@ -23452,6 +23446,14 @@ func (c SchedulerCoord1_Client) Schedulercoord_validate_block(ctx context.Contex
 		return r, err
 	}
 	return *proc.Res, nil
+}
+func (c SchedulerCoord1_Client) Schedulercoord_discard_block(ctx context.Context, a1 BlockID) error {
+	var proc xdrProc_Schedulercoord_discard_block
+	proc.Arg = &a1
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return err
+	}
+	return nil
 }
 func (c SchedulerCoord1_Client) Schedulercoord_commit_block(ctx context.Context, a1 BlockID, a2 ConsensusValue) (r SchedulerCommitOutcome, _ error) {
 	var proc xdrProc_Schedulercoord_commit_block
