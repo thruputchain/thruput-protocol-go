@@ -341,6 +341,7 @@ type AuthToken struct {
 	Root_node AuthTokenNode
 }
 
+// #[rust(no_clone)]
 type SubmittedTransactions struct {
 	Transactions ParallelSignedTransactionBatch
 }
@@ -504,6 +505,7 @@ type BristleconeStoredEnvelope struct {
 	Quorum_set BristleconeOptQuorumSet
 }
 
+// #[rust(no_clone)]
 type CatchupBlock struct {
 	Consensus_basis ConsensusBasis
 	Signed_transactions ParallelSignedTransactionBatch
@@ -527,12 +529,13 @@ type SignedCatchupBlocksRequest struct {
 	Request CatchupBlocksRequest
 }
 
+// #[rust(no_clone)]
 type CatchupBlocksResult struct {
 	Timestamp TimePoint
 	Blocks []CatchupBlock
 }
 
-// #[rust(untrusted)]
+// #[rust(untrusted)] #[rust(no_clone)]
 type SignedCatchupBlocksResult struct {
 	Signer ValidatorPublicInfo
 	Signature Signature
@@ -715,6 +718,7 @@ type ConsensusValue struct {
 /// Consensus agrees only on `value`; the basis has no consensus identity of its own.
 ///
 /// Travels on network.
+// #[rust(no_clone)]
 type ConsensusBasis struct {
 	Ext ExtensionPoint
 	Value ConsensusValue
@@ -2295,6 +2299,7 @@ type LoadgenSuccessResult struct {
 	Context_id LoadgenContextID
 }
 
+// #[rust(no_clone)]
 type LoadgenExtension struct {
 	Work_txs ParallelSignedTransactionBatch
 }
@@ -2316,6 +2321,7 @@ type LoadgenResult struct {
 	_u interface{}
 }
 
+// #[rust(no_clone)]
 type LoadgenExtensionResult struct {
 	// The union discriminant Error selects among the following arms:
 	//   KLoadgenRPCErrorOK:
@@ -2694,6 +2700,10 @@ type PaginationCursor = []byte // bound KMaxPaginationCursorBytes
 /// The hash that commits to a batch is
 /// `sha256(cxs(DomainSeparator("ParallelBatch")) || cxs(BatchCommit))`, of the
 /// [`BatchCommit`] made from the batch.
+//
+// A batch can hold a whole block's transactions, so Rust shares one, or a type
+// that holds one, rather than clone it.
+// #[rust(no_clone)]
 type ParallelBatch struct {
 	/// The number of items in each segment.
 	Segment_tokens []uint32
@@ -2736,13 +2746,13 @@ type BatchCommit struct {
 	Segment_hashes []SHA256Hash
 }
 
-// #[rust(newtype)]
+// #[rust(newtype)] #[rust(no_clone)]
 type ParallelSignedTransactionBatch = ParallelBatch
 
-// #[rust(newtype)]
+// #[rust(newtype)] #[rust(no_clone)]
 type ParallelSignedTransactionHashBatch = ParallelBatch
 
-// #[rust(newtype)]
+// #[rust(newtype)] #[rust(no_clone)]
 type ParallelNondeterministicProposalDataBatch = ParallelBatch
 
 // These define the native contract IDs within the Contract struct.
@@ -2769,6 +2779,7 @@ type DomainSeparator struct {
 /// missing and fetches the proposer's encoding.
 ///
 /// Travels on network.
+// #[rust(no_clone)]
 type ProposalTxs struct {
 	Ext ExtensionPoint
 	/// Each hash identifies an exact signed transaction encoding. The
@@ -2828,6 +2839,7 @@ type ProposalTxsCommit struct {
 ///
 /// Does not travel on network: nodes reconstruct it from a `ConsensusValue`
 /// and its `ProposalTxs`.
+// #[rust(no_clone)]
 type Proposal struct {
 	Header ProposalHeader
 	Transactions ProposalTxs
@@ -3178,12 +3190,14 @@ const (
 	SchedulerProposalError SchedulerProposalOutcome = 1
 )
 
+// #[rust(no_clone)]
 type SchedulerProposedBlock struct {
 	Block_id BlockID
 	Txs ParallelSignedTransactionBatch
 	Proposal Proposal
 }
 
+// #[rust(no_clone)]
 type SchedulerProposalResult struct {
 	// The union discriminant Outcome selects among the following arms:
 	//   SchedulerProposalOK:
@@ -3213,6 +3227,7 @@ const (
 // against the parent's network and successor height. At height one both
 // batches have one segment if nonempty, and each transaction has an empty
 // NondeterministicProposalData record.
+// #[rust(no_clone)]
 type SchedulerValidationInput struct {
 	Network_hash NetworkHash
 	Block_height BlockHeight
@@ -3220,6 +3235,7 @@ type SchedulerValidationInput struct {
 	Transactions ProposalTxs
 }
 
+// #[rust(no_clone)]
 type SchedulerValidationBlock struct {
 	// The scheduler computes the roots and fills in the checked context.
 	// The coordinator compares the complete header before accepting a peer's
@@ -3229,6 +3245,7 @@ type SchedulerValidationBlock struct {
 	Signed_transactions ParallelSignedTransactionBatch
 }
 
+// #[rust(no_clone)]
 type SchedulerValidationResult struct {
 	// The union discriminant Outcome selects among the following arms:
 	//   SchedulerValidationOK:
