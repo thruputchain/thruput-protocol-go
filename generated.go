@@ -1443,8 +1443,14 @@ type DogwoodDelivery struct {
 	Pkg DogwoodPackage
 }
 
+// The most routes a routing message carries.
+const KDogwoodMaxRoutes = 32
+
+// The routes its source disseminates, each rooted at that source, in no
+// particular order.
+// #[rust(untrusted)]
 type DogwoodRouting struct {
-	Routes []DogwoodTree
+	Routes []DogwoodTree // bound KDogwoodMaxRoutes
 }
 
 // A delivery, signed by its source. A receiver checks that the source is in
@@ -12976,20 +12982,20 @@ func (v *DogwoodDelivery) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%spkg", name), XDR_DogwoodPackage(&v.Pkg))
 }
 func XDR_DogwoodDelivery(v *DogwoodDelivery) *DogwoodDelivery { return v }
-type _XdrVec_unbounded_DogwoodTree []DogwoodTree
-func (_XdrVec_unbounded_DogwoodTree) XdrBound() uint32 {
-	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
+type _XdrVec_32_DogwoodTree []DogwoodTree
+func (_XdrVec_32_DogwoodTree) XdrBound() uint32 {
+	const bound uint32 = 32 // Force error if not const or doesn't fit
 	return bound
 }
-func (_XdrVec_unbounded_DogwoodTree) XdrCheckLen(length uint32) {
-	if length > uint32(4294967295) {
-		XdrPanic("_XdrVec_unbounded_DogwoodTree length %d exceeds bound 4294967295", length)
+func (_XdrVec_32_DogwoodTree) XdrCheckLen(length uint32) {
+	if length > uint32(32) {
+		XdrPanic("_XdrVec_32_DogwoodTree length %d exceeds bound 32", length)
 	} else if int(length) < 0 {
-		XdrPanic("_XdrVec_unbounded_DogwoodTree length %d exceeds max int", length)
+		XdrPanic("_XdrVec_32_DogwoodTree length %d exceeds max int", length)
 	}
 }
-func (v _XdrVec_unbounded_DogwoodTree) GetVecLen() uint32 { return uint32(len(v)) }
-func (v *_XdrVec_unbounded_DogwoodTree) SetVecLen(length uint32) {
+func (v _XdrVec_32_DogwoodTree) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_32_DogwoodTree) SetVecLen(length uint32) {
 	v.XdrCheckLen(length)
 	if int(length) <= cap(*v) {
 		if int(length) != len(*v) {
@@ -13000,7 +13006,7 @@ func (v *_XdrVec_unbounded_DogwoodTree) SetVecLen(length uint32) {
 	newcap := 2*cap(*v)
 	if newcap < int(length) { // also catches overflow where 2*cap < 0
 		newcap = int(length)
-	} else if bound := uint(4294967295); uint(newcap) > bound {
+	} else if bound := uint(32); uint(newcap) > bound {
 		if int(bound) < 0 {
 			bound = ^uint(0) >> 1
 		}
@@ -13010,7 +13016,7 @@ func (v *_XdrVec_unbounded_DogwoodTree) SetVecLen(length uint32) {
 	copy(nv, *v)
 	*v = nv
 }
-func (v *_XdrVec_unbounded_DogwoodTree) XdrMarshalN(x XDR, name string, n uint32) {
+func (v *_XdrVec_32_DogwoodTree) XdrMarshalN(x XDR, name string, n uint32) {
 	v.XdrCheckLen(n)
 	for i := 0; i < int(n); i++ {
 		if (i >= len(*v)) {
@@ -13022,15 +13028,15 @@ func (v *_XdrVec_unbounded_DogwoodTree) XdrMarshalN(x XDR, name string, n uint32
 		*v = (*v)[:int(n)]
 	}
 }
-func (v *_XdrVec_unbounded_DogwoodTree) XdrRecurse(x XDR, name string) {
-	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
+func (v *_XdrVec_32_DogwoodTree) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 32 }
 	x.Marshal(name, &size)
 	v.XdrMarshalN(x, name, size.Size)
 }
-func (_XdrVec_unbounded_DogwoodTree) XdrTypeName() string { return "DogwoodTree<>" }
-func (v *_XdrVec_unbounded_DogwoodTree) XdrPointer() interface{} { return (*[]DogwoodTree)(v) }
-func (v _XdrVec_unbounded_DogwoodTree) XdrValue() interface{} { return ([]DogwoodTree)(v) }
-func (v *_XdrVec_unbounded_DogwoodTree) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (_XdrVec_32_DogwoodTree) XdrTypeName() string { return "DogwoodTree<>" }
+func (v *_XdrVec_32_DogwoodTree) XdrPointer() interface{} { return (*[]DogwoodTree)(v) }
+func (v _XdrVec_32_DogwoodTree) XdrValue() interface{} { return ([]DogwoodTree)(v) }
+func (v *_XdrVec_32_DogwoodTree) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_DogwoodRouting = *DogwoodRouting
 func (v *DogwoodRouting) XdrPointer() interface{} { return v }
 func (DogwoodRouting) XdrTypeName() string { return "DogwoodRouting" }
@@ -13040,7 +13046,7 @@ func (v *DogwoodRouting) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
-	x.Marshal(x.Sprintf("%sroutes", name), (*_XdrVec_unbounded_DogwoodTree)(&v.Routes))
+	x.Marshal(x.Sprintf("%sroutes", name), (*_XdrVec_32_DogwoodTree)(&v.Routes))
 }
 func XDR_DogwoodRouting(v *DogwoodRouting) *DogwoodRouting { return v }
 type XdrType_DogwoodDeliveryEnvelope = *DogwoodDeliveryEnvelope
