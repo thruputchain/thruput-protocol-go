@@ -1812,22 +1812,26 @@ const KMaxContractAddressesPerEventFilter = 5
 /// Max filters per query, chosen like `kMaxContractAddressesPerEventFilter`.
 const KMaxEventFiltersPerQuery = 5
 
+/// Max topics one position of an `EventTopicFilter` lists, chosen like
+/// `kMaxContractAddressesPerEventFilter`.
+const KMaxTopicsPerPosition = 5
+
 type ContractAddressList = []ContractAddress // bound KMaxContractAddressesPerEventFilter
 
 /// Positional topic filter.  For each topic position (0, 1, 2):
 ///   - An empty list means "match anything at this position."
 ///   - A non-empty list means "match if the event's topic at this
 ///     position is in this list."  OR within a position, AND across
-///     positions.
+///     positions.  A list's order is deliberately unspecified.
 ///
 /// Partial match: a filter that specifies only topic0 matches events
 /// with more topics.  Extra topics on the event past the filter's
 /// specified positions are ignored.  (This is the ethereum getLogs /
 /// stellar-rpc post-#358 semantics.)
 type EventTopicFilter struct {
-	Topic0 []Topic
-	Topic1 []Topic
-	Topic2 []Topic
+	Topic0 []Topic // bound KMaxTopicsPerPosition
+	Topic1 []Topic // bound KMaxTopicsPerPosition
+	Topic2 []Topic // bound KMaxTopicsPerPosition
 }
 
 /// A single event-filter predicate: events must be emitted by one of
@@ -15735,20 +15739,20 @@ func XDR_ContractAddressList(v *ContractAddressList) XdrType_ContractAddressList
 }
 func (XdrType_ContractAddressList) XdrTypeName() string { return "ContractAddressList" }
 func (v XdrType_ContractAddressList) XdrUnwrap() XdrType { return v._XdrVec_5_ContractAddress }
-type _XdrVec_unbounded_Topic []Topic
-func (_XdrVec_unbounded_Topic) XdrBound() uint32 {
-	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
+type _XdrVec_5_Topic []Topic
+func (_XdrVec_5_Topic) XdrBound() uint32 {
+	const bound uint32 = 5 // Force error if not const or doesn't fit
 	return bound
 }
-func (_XdrVec_unbounded_Topic) XdrCheckLen(length uint32) {
-	if length > uint32(4294967295) {
-		XdrPanic("_XdrVec_unbounded_Topic length %d exceeds bound 4294967295", length)
+func (_XdrVec_5_Topic) XdrCheckLen(length uint32) {
+	if length > uint32(5) {
+		XdrPanic("_XdrVec_5_Topic length %d exceeds bound 5", length)
 	} else if int(length) < 0 {
-		XdrPanic("_XdrVec_unbounded_Topic length %d exceeds max int", length)
+		XdrPanic("_XdrVec_5_Topic length %d exceeds max int", length)
 	}
 }
-func (v _XdrVec_unbounded_Topic) GetVecLen() uint32 { return uint32(len(v)) }
-func (v *_XdrVec_unbounded_Topic) SetVecLen(length uint32) {
+func (v _XdrVec_5_Topic) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_5_Topic) SetVecLen(length uint32) {
 	v.XdrCheckLen(length)
 	if int(length) <= cap(*v) {
 		if int(length) != len(*v) {
@@ -15759,7 +15763,7 @@ func (v *_XdrVec_unbounded_Topic) SetVecLen(length uint32) {
 	newcap := 2*cap(*v)
 	if newcap < int(length) { // also catches overflow where 2*cap < 0
 		newcap = int(length)
-	} else if bound := uint(4294967295); uint(newcap) > bound {
+	} else if bound := uint(5); uint(newcap) > bound {
 		if int(bound) < 0 {
 			bound = ^uint(0) >> 1
 		}
@@ -15769,7 +15773,7 @@ func (v *_XdrVec_unbounded_Topic) SetVecLen(length uint32) {
 	copy(nv, *v)
 	*v = nv
 }
-func (v *_XdrVec_unbounded_Topic) XdrMarshalN(x XDR, name string, n uint32) {
+func (v *_XdrVec_5_Topic) XdrMarshalN(x XDR, name string, n uint32) {
 	v.XdrCheckLen(n)
 	for i := 0; i < int(n); i++ {
 		if (i >= len(*v)) {
@@ -15781,15 +15785,15 @@ func (v *_XdrVec_unbounded_Topic) XdrMarshalN(x XDR, name string, n uint32) {
 		*v = (*v)[:int(n)]
 	}
 }
-func (v *_XdrVec_unbounded_Topic) XdrRecurse(x XDR, name string) {
-	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
+func (v *_XdrVec_5_Topic) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 5 }
 	x.Marshal(name, &size)
 	v.XdrMarshalN(x, name, size.Size)
 }
-func (_XdrVec_unbounded_Topic) XdrTypeName() string { return "Topic<>" }
-func (v *_XdrVec_unbounded_Topic) XdrPointer() interface{} { return (*[]Topic)(v) }
-func (v _XdrVec_unbounded_Topic) XdrValue() interface{} { return ([]Topic)(v) }
-func (v *_XdrVec_unbounded_Topic) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (_XdrVec_5_Topic) XdrTypeName() string { return "Topic<>" }
+func (v *_XdrVec_5_Topic) XdrPointer() interface{} { return (*[]Topic)(v) }
+func (v _XdrVec_5_Topic) XdrValue() interface{} { return ([]Topic)(v) }
+func (v *_XdrVec_5_Topic) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_EventTopicFilter = *EventTopicFilter
 func (v *EventTopicFilter) XdrPointer() interface{} { return v }
 func (EventTopicFilter) XdrTypeName() string { return "EventTopicFilter" }
@@ -15799,9 +15803,9 @@ func (v *EventTopicFilter) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
-	x.Marshal(x.Sprintf("%stopic0", name), (*_XdrVec_unbounded_Topic)(&v.Topic0))
-	x.Marshal(x.Sprintf("%stopic1", name), (*_XdrVec_unbounded_Topic)(&v.Topic1))
-	x.Marshal(x.Sprintf("%stopic2", name), (*_XdrVec_unbounded_Topic)(&v.Topic2))
+	x.Marshal(x.Sprintf("%stopic0", name), (*_XdrVec_5_Topic)(&v.Topic0))
+	x.Marshal(x.Sprintf("%stopic1", name), (*_XdrVec_5_Topic)(&v.Topic1))
+	x.Marshal(x.Sprintf("%stopic2", name), (*_XdrVec_5_Topic)(&v.Topic2))
 }
 func XDR_EventTopicFilter(v *EventTopicFilter) *EventTopicFilter { return v }
 type XdrType_EventFilter = *EventFilter
