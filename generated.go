@@ -381,9 +381,10 @@ type BristleconeSafeStatement struct {
 	Value BristleconeValue
 }
 
-// The statement of a TIMELY vote: whether the note's slot is timely.
+// The statement of a TIMELY vote: with a value, the note's slot is timely and
+// holds this value; without one, it is not timely.
 type BristleconeTimelyStatement struct {
-	Timely bool
+	Value BristleconeOptValue
 }
 
 // The federated-voting phase of a vote: the sender votes for the statement,
@@ -444,9 +445,10 @@ type BristleconeEnvelope struct {
 	Signature Signature
 }
 
-// The most envelopes a slot's backfill answer carries. The kernel keeps at most
-// 5 per party at a slot: a proposal, and a vote and accept in SAFE and TIMELY.
-const KBristleconeMaxSlotEnvelopes = 8192
+// The most envelopes a slot's backfill answer (RepairedSlot) carries, most of
+// them at two slots. The kernel keeps at most 5 per correct party at a slot: a
+// proposal, and a vote and accept in SAFE and TIMELY.
+const KBristleconeMaxSlotEnvelopes = 16384
 
 // #[rust(untrusted)]
 type BristleconeEnvelopes = []BristleconeEnvelope // bound KBristleconeMaxSlotEnvelopes
@@ -6918,7 +6920,7 @@ func (v *BristleconeTimelyStatement) XdrRecurse(x XDR, name string) {
 	if name != "" {
 		name = x.Sprintf("%s.", name)
 	}
-	x.Marshal(x.Sprintf("%stimely", name), XDR_bool(&v.Timely))
+	x.Marshal(x.Sprintf("%svalue", name), XDR_BristleconeOptValue(&v.Value))
 }
 func XDR_BristleconeTimelyStatement(v *BristleconeTimelyStatement) *BristleconeTimelyStatement { return v }
 var _XdrNames_BristleconeVoteType = map[int32]string{
@@ -7174,20 +7176,20 @@ func (v *BristleconeEnvelope) XdrRecurse(x XDR, name string) {
 	x.Marshal(x.Sprintf("%ssignature", name), XDR_Signature(&v.Signature))
 }
 func XDR_BristleconeEnvelope(v *BristleconeEnvelope) *BristleconeEnvelope { return v }
-type _XdrVec_8192_BristleconeEnvelope []BristleconeEnvelope
-func (_XdrVec_8192_BristleconeEnvelope) XdrBound() uint32 {
-	const bound uint32 = 8192 // Force error if not const or doesn't fit
+type _XdrVec_16384_BristleconeEnvelope []BristleconeEnvelope
+func (_XdrVec_16384_BristleconeEnvelope) XdrBound() uint32 {
+	const bound uint32 = 16384 // Force error if not const or doesn't fit
 	return bound
 }
-func (_XdrVec_8192_BristleconeEnvelope) XdrCheckLen(length uint32) {
-	if length > uint32(8192) {
-		XdrPanic("_XdrVec_8192_BristleconeEnvelope length %d exceeds bound 8192", length)
+func (_XdrVec_16384_BristleconeEnvelope) XdrCheckLen(length uint32) {
+	if length > uint32(16384) {
+		XdrPanic("_XdrVec_16384_BristleconeEnvelope length %d exceeds bound 16384", length)
 	} else if int(length) < 0 {
-		XdrPanic("_XdrVec_8192_BristleconeEnvelope length %d exceeds max int", length)
+		XdrPanic("_XdrVec_16384_BristleconeEnvelope length %d exceeds max int", length)
 	}
 }
-func (v _XdrVec_8192_BristleconeEnvelope) GetVecLen() uint32 { return uint32(len(v)) }
-func (v *_XdrVec_8192_BristleconeEnvelope) SetVecLen(length uint32) {
+func (v _XdrVec_16384_BristleconeEnvelope) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_16384_BristleconeEnvelope) SetVecLen(length uint32) {
 	v.XdrCheckLen(length)
 	if int(length) <= cap(*v) {
 		if int(length) != len(*v) {
@@ -7198,7 +7200,7 @@ func (v *_XdrVec_8192_BristleconeEnvelope) SetVecLen(length uint32) {
 	newcap := 2*cap(*v)
 	if newcap < int(length) { // also catches overflow where 2*cap < 0
 		newcap = int(length)
-	} else if bound := uint(8192); uint(newcap) > bound {
+	} else if bound := uint(16384); uint(newcap) > bound {
 		if int(bound) < 0 {
 			bound = ^uint(0) >> 1
 		}
@@ -7208,7 +7210,7 @@ func (v *_XdrVec_8192_BristleconeEnvelope) SetVecLen(length uint32) {
 	copy(nv, *v)
 	*v = nv
 }
-func (v *_XdrVec_8192_BristleconeEnvelope) XdrMarshalN(x XDR, name string, n uint32) {
+func (v *_XdrVec_16384_BristleconeEnvelope) XdrMarshalN(x XDR, name string, n uint32) {
 	v.XdrCheckLen(n)
 	for i := 0; i < int(n); i++ {
 		if (i >= len(*v)) {
@@ -7220,23 +7222,23 @@ func (v *_XdrVec_8192_BristleconeEnvelope) XdrMarshalN(x XDR, name string, n uin
 		*v = (*v)[:int(n)]
 	}
 }
-func (v *_XdrVec_8192_BristleconeEnvelope) XdrRecurse(x XDR, name string) {
-	size := XdrSize{ Size: uint32(len(*v)), Bound: 8192 }
+func (v *_XdrVec_16384_BristleconeEnvelope) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 16384 }
 	x.Marshal(name, &size)
 	v.XdrMarshalN(x, name, size.Size)
 }
-func (_XdrVec_8192_BristleconeEnvelope) XdrTypeName() string { return "BristleconeEnvelope<>" }
-func (v *_XdrVec_8192_BristleconeEnvelope) XdrPointer() interface{} { return (*[]BristleconeEnvelope)(v) }
-func (v _XdrVec_8192_BristleconeEnvelope) XdrValue() interface{} { return ([]BristleconeEnvelope)(v) }
-func (v *_XdrVec_8192_BristleconeEnvelope) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (_XdrVec_16384_BristleconeEnvelope) XdrTypeName() string { return "BristleconeEnvelope<>" }
+func (v *_XdrVec_16384_BristleconeEnvelope) XdrPointer() interface{} { return (*[]BristleconeEnvelope)(v) }
+func (v _XdrVec_16384_BristleconeEnvelope) XdrValue() interface{} { return ([]BristleconeEnvelope)(v) }
+func (v *_XdrVec_16384_BristleconeEnvelope) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_BristleconeEnvelopes struct {
-	*_XdrVec_8192_BristleconeEnvelope
+	*_XdrVec_16384_BristleconeEnvelope
 }
 func XDR_BristleconeEnvelopes(v *BristleconeEnvelopes) XdrType_BristleconeEnvelopes {
-	return XdrType_BristleconeEnvelopes{(*_XdrVec_8192_BristleconeEnvelope)(v)}
+	return XdrType_BristleconeEnvelopes{(*_XdrVec_16384_BristleconeEnvelope)(v)}
 }
 func (XdrType_BristleconeEnvelopes) XdrTypeName() string { return "BristleconeEnvelopes" }
-func (v XdrType_BristleconeEnvelopes) XdrUnwrap() XdrType { return v._XdrVec_8192_BristleconeEnvelope }
+func (v XdrType_BristleconeEnvelopes) XdrUnwrap() XdrType { return v._XdrVec_16384_BristleconeEnvelope }
 type _XdrVec_unbounded_ValidatorID []ValidatorID
 func (_XdrVec_unbounded_ValidatorID) XdrBound() uint32 {
 	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
