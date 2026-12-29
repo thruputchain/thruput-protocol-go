@@ -3528,9 +3528,9 @@ const (
 // gateway submission request. A rejection must not be cached or reused by
 // TransactionHash: signatures are not part of that hash.
 //
-// A successful RPC returns exactly one outcome per decoded transaction, in
-// submission order. A malformed request or cardinality mismatch is an RPC or
-// protocol error; consumers must not infer partial acceptance from it.
+// A decoded batch returns exactly one outcome per transaction, in submission
+// order. A cardinality mismatch is a protocol error; consumers must not infer
+// partial acceptance from it.
 type SchedGatewaySubmitOutcome int32
 const (
 	// The transaction was admitted to the mempool, or the same transaction body
@@ -3552,12 +3552,29 @@ const (
 
 type SchedGatewaySubmitOutcomeBatch = []SchedGatewaySubmitOutcome
 
+type SchedGatewaySubmitBatchOutcome int32
+const (
+	SchedGatewaySubmitBatchOK SchedGatewaySubmitBatchOutcome = 0
+	// The batch did not decode, so none of its transactions were admitted.
+	SchedGatewaySubmitBatchMalformed SchedGatewaySubmitBatchOutcome = 1
+)
+
+type SchedGatewaySubmitBatchResult struct {
+	// The union discriminant Outcome selects among the following arms:
+	//   SchedGatewaySubmitBatchOK:
+	//      Outcomes() *SchedGatewaySubmitOutcomeBatch
+	//   SchedGatewaySubmitBatchMalformed:
+	//      void
+	Outcome SchedGatewaySubmitBatchOutcome
+	_u interface{}
+}
+
 // Number of transactions currently pending in the mempool.
 type PendingTxCount = int64
 
 type SchedGateway1 interface {
 	Schedgateway_intro(context.Context, ProtocolCommit) (SchedGatewayIntroOutcome, error)
-	Schedgateway_submit_tx_batch(context.Context, ParallelSignedTransactionBatch) (SchedGatewaySubmitOutcomeBatch, error)
+	Schedgateway_submit_tx_batch(context.Context, ParallelSignedTransactionBatch) (SchedGatewaySubmitBatchResult, error)
 	Schedgateway_get_tip(context.Context, ) (ExpectedDBTip, error)
 	Schedgateway_lookup_tx(context.Context, TransactionHashBatch) (OptSignedTransactionBatch, error)
 	Schedgateway_pending_tx_count(context.Context, ) (PendingTxCount, error)
@@ -24477,6 +24494,121 @@ func XDR_SchedGatewaySubmitOutcomeBatch(v *SchedGatewaySubmitOutcomeBatch) XdrTy
 }
 func (XdrType_SchedGatewaySubmitOutcomeBatch) XdrTypeName() string { return "SchedGatewaySubmitOutcomeBatch" }
 func (v XdrType_SchedGatewaySubmitOutcomeBatch) XdrUnwrap() XdrType { return v._XdrVec_unbounded_SchedGatewaySubmitOutcome }
+var _XdrNames_SchedGatewaySubmitBatchOutcome = map[int32]string{
+	int32(SchedGatewaySubmitBatchOK): "SchedGatewaySubmitBatchOK",
+	int32(SchedGatewaySubmitBatchMalformed): "SchedGatewaySubmitBatchMalformed",
+}
+var _XdrValues_SchedGatewaySubmitBatchOutcome = map[string]int32{
+	"SchedGatewaySubmitBatchOK": int32(SchedGatewaySubmitBatchOK),
+	"SchedGatewaySubmitBatchMalformed": int32(SchedGatewaySubmitBatchMalformed),
+}
+func (SchedGatewaySubmitBatchOutcome) XdrEnumNames() map[int32]string {
+	return _XdrNames_SchedGatewaySubmitBatchOutcome
+}
+func (v SchedGatewaySubmitBatchOutcome) String() string {
+	if s, ok := _XdrNames_SchedGatewaySubmitBatchOutcome[int32(v)]; ok {
+		return s
+	}
+	return fmt.Sprintf("SchedGatewaySubmitBatchOutcome#%d", v)
+}
+func (v *SchedGatewaySubmitBatchOutcome) Scan(ss fmt.ScanState, _ rune) error {
+	if tok, err := ss.Token(true, XdrSymChar); err != nil {
+		return err
+	} else {
+		stok := string(tok)
+		if val, ok := _XdrValues_SchedGatewaySubmitBatchOutcome[stok]; ok {
+			*v = SchedGatewaySubmitBatchOutcome(val)
+			return nil
+		} else if stok == "SchedGatewaySubmitBatchOutcome" {
+			if n, err := fmt.Fscanf(ss, "#%d", (*int32)(v));
+				n == 1 && err == nil {
+				return nil
+			}
+		}
+		return XdrError(fmt.Sprintf("%s is not a valid SchedGatewaySubmitBatchOutcome.", stok))
+	}
+}
+func (v SchedGatewaySubmitBatchOutcome) GetU32() uint32 { return uint32(v) }
+func (v *SchedGatewaySubmitBatchOutcome) SetU32(n uint32) { *v = SchedGatewaySubmitBatchOutcome(n) }
+func (v *SchedGatewaySubmitBatchOutcome) XdrPointer() interface{} { return v }
+func (SchedGatewaySubmitBatchOutcome) XdrTypeName() string { return "SchedGatewaySubmitBatchOutcome" }
+func (v SchedGatewaySubmitBatchOutcome) XdrValue() interface{} { return v }
+func (v *SchedGatewaySubmitBatchOutcome) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_SchedGatewaySubmitBatchOutcome = *SchedGatewaySubmitBatchOutcome
+func XDR_SchedGatewaySubmitBatchOutcome(v *SchedGatewaySubmitBatchOutcome) *SchedGatewaySubmitBatchOutcome { return v }
+var _XdrTags_SchedGatewaySubmitBatchResult = map[int32]bool{
+	XdrToI32(SchedGatewaySubmitBatchOK): true,
+	XdrToI32(SchedGatewaySubmitBatchMalformed): true,
+}
+func (_ SchedGatewaySubmitBatchResult) XdrValidTags() map[int32]bool {
+	return _XdrTags_SchedGatewaySubmitBatchResult
+}
+func (u *SchedGatewaySubmitBatchResult) Outcomes() *SchedGatewaySubmitOutcomeBatch {
+	switch u.Outcome {
+	case SchedGatewaySubmitBatchOK:
+		if v, ok := u._u.(*SchedGatewaySubmitOutcomeBatch); ok {
+			return v
+		} else {
+			var zero SchedGatewaySubmitOutcomeBatch
+			u._u = &zero
+			return &zero
+		}
+	default:
+		XdrPanic("SchedGatewaySubmitBatchResult.Outcomes accessed when Outcome == %v", u.Outcome)
+		return nil
+	}
+}
+func (u SchedGatewaySubmitBatchResult) XdrValid() bool {
+	switch u.Outcome {
+	case SchedGatewaySubmitBatchOK,SchedGatewaySubmitBatchMalformed:
+		return true
+	}
+	return false
+}
+func (u *SchedGatewaySubmitBatchResult) XdrUnionTag() XdrNum32 {
+	return XDR_SchedGatewaySubmitBatchOutcome(&u.Outcome)
+}
+func (u *SchedGatewaySubmitBatchResult) XdrUnionTagName() string {
+	return "Outcome"
+}
+func (u *SchedGatewaySubmitBatchResult) XdrUnionBody() XdrType {
+	switch u.Outcome {
+	case SchedGatewaySubmitBatchOK:
+		return XDR_SchedGatewaySubmitOutcomeBatch(u.Outcomes())
+	case SchedGatewaySubmitBatchMalformed:
+		return nil
+	}
+	return nil
+}
+func (u *SchedGatewaySubmitBatchResult) XdrUnionBodyName() string {
+	switch u.Outcome {
+	case SchedGatewaySubmitBatchOK:
+		return "Outcomes"
+	case SchedGatewaySubmitBatchMalformed:
+		return ""
+	}
+	return ""
+}
+type XdrType_SchedGatewaySubmitBatchResult = *SchedGatewaySubmitBatchResult
+func (v *SchedGatewaySubmitBatchResult) XdrPointer() interface{} { return v }
+func (SchedGatewaySubmitBatchResult) XdrTypeName() string { return "SchedGatewaySubmitBatchResult" }
+func (v SchedGatewaySubmitBatchResult) XdrValue() interface{} { return v }
+func (v *SchedGatewaySubmitBatchResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (u *SchedGatewaySubmitBatchResult) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	XDR_SchedGatewaySubmitBatchOutcome(&u.Outcome).XdrMarshal(x, x.Sprintf("%soutcome", name))
+	switch u.Outcome {
+	case SchedGatewaySubmitBatchOK:
+		x.Marshal(x.Sprintf("%soutcomes", name), XDR_SchedGatewaySubmitOutcomeBatch(u.Outcomes()))
+		return
+	case SchedGatewaySubmitBatchMalformed:
+		return
+	}
+	XdrPanic("invalid Outcome (%v) in SchedGatewaySubmitBatchResult", u.Outcome)
+}
+func XDR_SchedGatewaySubmitBatchResult(v *SchedGatewaySubmitBatchResult) *SchedGatewaySubmitBatchResult { return v}
 type XdrType_PendingTxCount struct {
 	XdrType_int64
 }
@@ -24535,7 +24667,7 @@ var _ XdrSrvProc = &xdrSrvProc_Schedgateway_intro{} // XXX
 
 type xdrProc_Schedgateway_submit_tx_batch struct {
 	Arg *ParallelSignedTransactionBatch
-	Res *SchedGatewaySubmitOutcomeBatch
+	Res *SchedGatewaySubmitBatchResult
 }
 func (xdrProc_Schedgateway_submit_tx_batch) Prog() uint32 { return 2129111722 }
 func (xdrProc_Schedgateway_submit_tx_batch) Vers() uint32 { return 1 }
@@ -24551,9 +24683,9 @@ func (p *xdrProc_Schedgateway_submit_tx_batch) GetArg() XdrType {
 }
 func (p *xdrProc_Schedgateway_submit_tx_batch) GetRes() XdrType {
 	if p.Res == nil {
-		p.Res = new(SchedGatewaySubmitOutcomeBatch)
+		p.Res = new(SchedGatewaySubmitBatchResult)
 	}
-	return XDR_SchedGatewaySubmitOutcomeBatch(p.Res)
+	return XDR_SchedGatewaySubmitBatchResult(p.Res)
 }
 var _ XdrProc = &xdrProc_Schedgateway_submit_tx_batch{} // XXX
 
@@ -24832,7 +24964,7 @@ func (c SchedGateway1_Client) Schedgateway_intro(ctx context.Context, a1 Protoco
 	}
 	return *proc.Res, nil
 }
-func (c SchedGateway1_Client) Schedgateway_submit_tx_batch(ctx context.Context, a1 ParallelSignedTransactionBatch) (r SchedGatewaySubmitOutcomeBatch, _ error) {
+func (c SchedGateway1_Client) Schedgateway_submit_tx_batch(ctx context.Context, a1 ParallelSignedTransactionBatch) (r SchedGatewaySubmitBatchResult, _ error) {
 	var proc xdrProc_Schedgateway_submit_tx_batch
 	proc.Arg = &a1
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
