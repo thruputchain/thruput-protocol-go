@@ -1793,6 +1793,12 @@ type BlockLookupOutcome int32
 const (
 	BlockFound BlockLookupOutcome = 0
 	BlockNotFound BlockLookupOutcome = 1
+	/// Block query history is not ready yet.
+	BlockNotReady BlockLookupOutcome = 2
+	/// The indexer could not read or verify its stored block metadata.
+	BlockInternalFailure BlockLookupOutcome = 3
+	/// This database was built without block-query metadata. Rebuild it.
+	BlockQueryNotSupported BlockLookupOutcome = 4
 )
 
 type IndexedBlock struct {
@@ -1992,11 +1998,8 @@ type TransactionRefPage struct {
 type IndexerQueryOutcome int32
 const (
 	IndexerQueryOk IndexerQueryOutcome = 0
-	/// The indexer cannot serve the query yet: its database is not open
-	/// (still starting up, or shut down), or, for block queries, no block
-	/// is indexed yet or the block projection is still being built.
-	/// Transient from the cluster's point of view: retry, or ask a healthy
-	/// node.
+	/// The database is not open or no block is indexed yet.
+	/// Retry or ask a ready node.
 	IndexerQueryNotReady IndexerQueryOutcome = 1
 	/// Unrecoverable backend failure (corrupt record, storage error).
 	/// Details are in the indexer's logs.
@@ -2010,6 +2013,8 @@ const (
 	/// serving watermark is below the cursor's saved bound, or its target block
 	/// is not yet indexed. Preserve the cursor; do not silently narrow the walk.
 	IndexerQueryHistoryUnavailable IndexerQueryOutcome = 4
+	/// This database lacks the query projection. Rebuild it.
+	IndexerQueryNotSupported IndexerQueryOutcome = 5
 )
 
 type EventPageResult struct {
@@ -15461,10 +15466,16 @@ func XDR_TxInfoResult(v *TxInfoResult) *TxInfoResult { return v}
 var _XdrNames_BlockLookupOutcome = map[int32]string{
 	int32(BlockFound): "BlockFound",
 	int32(BlockNotFound): "BlockNotFound",
+	int32(BlockNotReady): "BlockNotReady",
+	int32(BlockInternalFailure): "BlockInternalFailure",
+	int32(BlockQueryNotSupported): "BlockQueryNotSupported",
 }
 var _XdrValues_BlockLookupOutcome = map[string]int32{
 	"BlockFound": int32(BlockFound),
 	"BlockNotFound": int32(BlockNotFound),
+	"BlockNotReady": int32(BlockNotReady),
+	"BlockInternalFailure": int32(BlockInternalFailure),
+	"BlockQueryNotSupported": int32(BlockQueryNotSupported),
 }
 func (BlockLookupOutcome) XdrEnumNames() map[int32]string {
 	return _XdrNames_BlockLookupOutcome
@@ -16098,6 +16109,7 @@ var _XdrNames_IndexerQueryOutcome = map[int32]string{
 	int32(IndexerQueryInternalFailure): "IndexerQueryInternalFailure",
 	int32(IndexerQueryInvalidCursor): "IndexerQueryInvalidCursor",
 	int32(IndexerQueryHistoryUnavailable): "IndexerQueryHistoryUnavailable",
+	int32(IndexerQueryNotSupported): "IndexerQueryNotSupported",
 }
 var _XdrValues_IndexerQueryOutcome = map[string]int32{
 	"IndexerQueryOk": int32(IndexerQueryOk),
@@ -16105,6 +16117,7 @@ var _XdrValues_IndexerQueryOutcome = map[string]int32{
 	"IndexerQueryInternalFailure": int32(IndexerQueryInternalFailure),
 	"IndexerQueryInvalidCursor": int32(IndexerQueryInvalidCursor),
 	"IndexerQueryHistoryUnavailable": int32(IndexerQueryHistoryUnavailable),
+	"IndexerQueryNotSupported": int32(IndexerQueryNotSupported),
 }
 func (IndexerQueryOutcome) XdrEnumNames() map[int32]string {
 	return _XdrNames_IndexerQueryOutcome
