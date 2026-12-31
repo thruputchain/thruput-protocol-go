@@ -88,9 +88,10 @@ func committedPayloadGoldenFixture() IndexerCommittedBlockPayload {
 		Xdr:            nondeterministicBytes,
 	}
 	value.Proposal_header.Txs_hash = goldenSingleEntryRoot(txHash, nil)
-	eventBytes := marshalGoldenXdr(XDR_TxEventLog(&payload.Event_logs[0]))
-	value.Proposal_header.Events_hash = goldenSingleEntryRoot(txHash,
-		append(eventBytes[sha256.Size:], nondeterministicBytes...))
+	// The SHA-256 of the first 2048 bytes of BLAKE3's output for
+	// XDR(TxEventLog) || XDR(NondeterministicProposalData): hogd's LtHash16
+	// events hash for one transaction. Pinned, as Go has no BLAKE3 of its own.
+	value.Proposal_header.Events_hash = goldenHash("070079a8230c04d20e9977a4002638521ba650519dbf7190cbcdac667a819709")
 	value.Proposal_txs_hash = goldenHash("619b37892dc1c41067ff48177afedc12174a84f843ac1b6a67b9ae4544291f66")
 	if got := goldenProposalTxsHash(proposalTxs); got != value.Proposal_txs_hash {
 		panic("proposal tx compatibility hash mismatch")
@@ -226,9 +227,10 @@ func TestIndexerCommittedBlockPayloadXdrGolden(t *testing.T) {
 	// 624 since the payload gained outbound_messages, its last field: four
 	// more bytes for the empty batch at the end. The digest moved at the same
 	// length when outbound_hash became the empty tree's root, which a valid
-	// payload with no outbound messages carries, matching hogd's fixture.
+	// payload with no outbound messages carries, matching hogd's fixture, and
+	// again when events_hash became an LtHash16 (hogd#5466).
 	const expectedByteLength = 624
-	const expectedDigest = "de9c9d6f7132c8de37808f5bc58bff220597539566945fcb03cc0a59dd9031c0"
+	const expectedDigest = "77181c88b496c31412f5bb26da5aaa96a8b935a7bc6625ccc7dc519b9f158afb"
 	if encoded.Len() != expectedByteLength || hex.EncodeToString(digest[:]) != expectedDigest {
 		t.Fatalf("golden mismatch: length=%d digest=%x", encoded.Len(), digest)
 	}
