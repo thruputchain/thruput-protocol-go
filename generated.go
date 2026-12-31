@@ -1473,12 +1473,23 @@ type Dogwood1 interface {
 	Dogwood_deliver(context.Context, DogwoodDeliveryEnvelope) error
 }
 
+/// A transaction's event log and body, already encoded, so the event server
+/// stores and hashes them without decoding them.
+type EncodedTxEvent struct {
+	/// XDR(TxEventLog) || XDR(ProposedTransaction).
+	Pair []byte
+	/// The lengths of the two ends of `pair`, which are what the events hash
+	/// covers: the TxEventLog and the NondeterministicProposalData.
+	Event_log_length uint32
+	Nondeterministic_data_length uint32
+}
+
 type EventExecutor1 interface {
 	Eventexecutor_null(context.Context, ) error
 	Eventexecutor_open_block(context.Context, BlockID) (RPCError, error)
 	Eventexecutor_close_block(context.Context, BlockID) (RPCError, error)
 	Eventexecutor_report_tx_failure(context.Context, TransactionHash, TxFailureDiagnostic) (RPCError, error)
-	Eventexecutor_emit_event(context.Context, BlockID, TransactionID, TxEventLog, ProposedTransaction, OutboundMessageBatch) (RPCError, error)
+	Eventexecutor_emit_event(context.Context, BlockID, TransactionID, EncodedTxEvent, OutboundMessageBatch) (RPCError, error)
 }
 
 /// The roots the event server computes when a block closes.
@@ -13249,6 +13260,20 @@ func (c Dogwood1_Client) Dogwood_deliver(ctx context.Context, a1 DogwoodDelivery
 	}
 	return nil
 }
+type XdrType_EncodedTxEvent = *EncodedTxEvent
+func (v *EncodedTxEvent) XdrPointer() interface{} { return v }
+func (EncodedTxEvent) XdrTypeName() string { return "EncodedTxEvent" }
+func (v EncodedTxEvent) XdrValue() interface{} { return v }
+func (v *EncodedTxEvent) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *EncodedTxEvent) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%spair", name), XdrVecOpaque{&v.Pair, 0xffffffff})
+	x.Marshal(x.Sprintf("%sevent_log_length", name), XDR_uint32(&v.Event_log_length))
+	x.Marshal(x.Sprintf("%snondeterministic_data_length", name), XDR_uint32(&v.Nondeterministic_data_length))
+}
+func XDR_EncodedTxEvent(v *EncodedTxEvent) *EncodedTxEvent { return v }
 
 type xdrProc_Eventexecutor_null struct {
 	Arg *XdrVoid
@@ -13459,9 +13484,8 @@ var _ XdrSrvProc = &xdrSrvProc_Eventexecutor_report_tx_failure{} // XXX
 type xdrProcArg_Eventexecutor_emit_event struct {
 	a1 *BlockID
 	a2 *TransactionID
-	a3 *TxEventLog
-	a4 *ProposedTransaction
-	a5 *OutboundMessageBatch
+	a3 *EncodedTxEvent
+	a4 *OutboundMessageBatch
 }
 func (v *xdrProcArg_Eventexecutor_emit_event) XdrPointer() interface{} { return v }
 func (xdrProcArg_Eventexecutor_emit_event) XdrTypeName() string { return "xdrProcArg_Eventexecutor_emit_event" }
@@ -13475,12 +13499,10 @@ func (v *xdrProcArg_Eventexecutor_emit_event) XdrRecurse(x XDR, name string) {
 	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
 	if v.a2 == nil { v.a2 = new(TransactionID) }
 	XDR_TransactionID(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
-	if v.a3 == nil { v.a3 = new(TxEventLog) }
-	XDR_TxEventLog(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
-	if v.a4 == nil { v.a4 = new(ProposedTransaction) }
-	XDR_ProposedTransaction(v.a4).XdrMarshal(x, x.Sprintf("%sa4", name))
-	if v.a5 == nil { v.a5 = new(OutboundMessageBatch) }
-	XDR_OutboundMessageBatch(v.a5).XdrMarshal(x, x.Sprintf("%sa5", name))
+	if v.a3 == nil { v.a3 = new(EncodedTxEvent) }
+	XDR_EncodedTxEvent(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
+	if v.a4 == nil { v.a4 = new(OutboundMessageBatch) }
+	XDR_OutboundMessageBatch(v.a4).XdrMarshal(x, x.Sprintf("%sa4", name))
 }
 func XDR_xdrProcArg_Eventexecutor_emit_event(v *xdrProcArg_Eventexecutor_emit_event) *xdrProcArg_Eventexecutor_emit_event { return v }
 var _ XdrType = &xdrProcArg_Eventexecutor_emit_event{} // XXX
@@ -13523,7 +13545,7 @@ func (p *xdrSrvProc_Eventexecutor_emit_event) SetContext(ctx context.Context) {
 	p.Ctx = ctx
 }
 func (p *xdrSrvProc_Eventexecutor_emit_event) Do() {
-	r, err := p.Srv.Eventexecutor_emit_event(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3, *p.Arg.a4, *p.Arg.a5)
+	r, err := p.Srv.Eventexecutor_emit_event(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3, *p.Arg.a4)
 	p.Res = &r
 
 	if err != nil {
@@ -13617,14 +13639,13 @@ func (c EventExecutor1_Client) Eventexecutor_report_tx_failure(ctx context.Conte
 	}
 	return *proc.Res, nil
 }
-func (c EventExecutor1_Client) Eventexecutor_emit_event(ctx context.Context, a1 BlockID, a2 TransactionID, a3 TxEventLog, a4 ProposedTransaction, a5 OutboundMessageBatch) (r RPCError, _ error) {
+func (c EventExecutor1_Client) Eventexecutor_emit_event(ctx context.Context, a1 BlockID, a2 TransactionID, a3 EncodedTxEvent, a4 OutboundMessageBatch) (r RPCError, _ error) {
 	var proc xdrProc_Eventexecutor_emit_event
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
 	proc.Arg.a3 = &a3
 	proc.Arg.a4 = &a4
-	proc.Arg.a5 = &a5
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
