@@ -1205,9 +1205,7 @@ const (
 	DbSchedResultOK DbSchedResult = 0
 	DbSchedResultError DbSchedResult = 1
 	DbSchedResultInvalidParentId DbSchedResult = 2
-	// No native-token age exists. The database creates the age with the
-	// first balance, so a missing age means the sender is unfunded.
-	// Read and decode failures return DbSchedResultError.
+	// Reserved for the retired native-token age RPCs.
 	DbSchedResultUnfunded DbSchedResult = 3
 )
 
@@ -1238,6 +1236,29 @@ type NativeTokenAgeResult struct {
 }
 
 type NativeTokenAgeResults = []NativeTokenAgeResult
+
+type DbNativeTokenBalance struct {
+	Address ContractAddress
+	Amount Uint128_xdr
+}
+
+// Order is unspecified. A scan visits each balance once, including zeroes.
+const KMaxBalancesPerPage = 65536
+
+type DbBalancePage struct {
+	Balances []DbNativeTokenBalance // bound KMaxBalancesPerPage
+	Remaining uint64
+}
+
+type DbBalancePageResult struct {
+	// The union discriminant Result selects among the following arms:
+	//   DbSchedResultOK:
+	//      Page() *DbBalancePage
+	//   default:
+	//      void
+	Result DbSchedResult
+	_u interface{}
+}
 
 type DbAddressAuthDataBatchResult struct {
 	// The union discriminant Result selects among the following arms:
@@ -1291,6 +1312,7 @@ type DbSched1 interface {
 	Dbsched_abandon_snapshot(context.Context, BlockID) (DbSchedResult, error)
 	Dbsched_load_genesis_configuration(context.Context, GenesisConfiguration, ConsensusValue) (DbSchedResult, error)
 	Dbsched_get_tip(context.Context, ) (DbTipResult, error)
+	Dbsched_get_balance_page(context.Context, BlockHeight, uint64) (DbBalancePageResult, error)
 }
 
 type Debug1 interface {
@@ -3429,8 +3451,9 @@ type Delta struct {
 // arrive in any order; the db starts the next block's run only after every
 // chunk of this one is acknowledged, so the mempool never has more than one
 // block's run in flight. An address appears in at most one chunk of a block's
-// run (a shard holds one balance per address) and every delta is nonzero. The
-// mempool treats the block's transfers as complete only once every chunk of
+// run (a shard holds one balance per address) and zero denotes a newly created
+// balance whose credit exactly covered storage. The mempool treats the
+// block's transfers as complete only once every chunk of
 // the run has arrived; nothing that gates on a block's transfers may open
 // before that.
 type NativeTokensTransferredChunk struct {
@@ -3439,8 +3462,8 @@ type NativeTokensTransferredChunk struct {
 	Block BlockHeight
 	// This chunk's position in the block's run, from 0, and the run's length.
 	// Every chunk of a run carries the same chunk_count, and each index in
-	// [0, chunk_count) is sent exactly once. A block that finalized no nonzero
-	// delta is a run of one empty chunk, so every committed block still sends
+	// [0, chunk_count) is sent exactly once. A block with no balance changes
+	// is a run of one empty chunk, so every committed block still sends
 	// a run.
 	Chunk_index uint32
 	Chunk_count uint32
@@ -11055,6 +11078,149 @@ func XDR_NativeTokenAgeResults(v *NativeTokenAgeResults) XdrType_NativeTokenAgeR
 }
 func (XdrType_NativeTokenAgeResults) XdrTypeName() string { return "NativeTokenAgeResults" }
 func (v XdrType_NativeTokenAgeResults) XdrUnwrap() XdrType { return v._XdrVec_unbounded_NativeTokenAgeResult }
+type XdrType_DbNativeTokenBalance = *DbNativeTokenBalance
+func (v *DbNativeTokenBalance) XdrPointer() interface{} { return v }
+func (DbNativeTokenBalance) XdrTypeName() string { return "DbNativeTokenBalance" }
+func (v DbNativeTokenBalance) XdrValue() interface{} { return v }
+func (v *DbNativeTokenBalance) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *DbNativeTokenBalance) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%saddress", name), XDR_ContractAddress(&v.Address))
+	x.Marshal(x.Sprintf("%samount", name), XDR_Uint128_xdr(&v.Amount))
+}
+func XDR_DbNativeTokenBalance(v *DbNativeTokenBalance) *DbNativeTokenBalance { return v }
+type _XdrVec_65536_DbNativeTokenBalance []DbNativeTokenBalance
+func (_XdrVec_65536_DbNativeTokenBalance) XdrBound() uint32 {
+	const bound uint32 = 65536 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_65536_DbNativeTokenBalance) XdrCheckLen(length uint32) {
+	if length > uint32(65536) {
+		XdrPanic("_XdrVec_65536_DbNativeTokenBalance length %d exceeds bound 65536", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_65536_DbNativeTokenBalance length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_65536_DbNativeTokenBalance) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_65536_DbNativeTokenBalance) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(65536); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]DbNativeTokenBalance, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_65536_DbNativeTokenBalance) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_DbNativeTokenBalance(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_65536_DbNativeTokenBalance) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 65536 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_65536_DbNativeTokenBalance) XdrTypeName() string { return "DbNativeTokenBalance<>" }
+func (v *_XdrVec_65536_DbNativeTokenBalance) XdrPointer() interface{} { return (*[]DbNativeTokenBalance)(v) }
+func (v _XdrVec_65536_DbNativeTokenBalance) XdrValue() interface{} { return ([]DbNativeTokenBalance)(v) }
+func (v *_XdrVec_65536_DbNativeTokenBalance) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_DbBalancePage = *DbBalancePage
+func (v *DbBalancePage) XdrPointer() interface{} { return v }
+func (DbBalancePage) XdrTypeName() string { return "DbBalancePage" }
+func (v DbBalancePage) XdrValue() interface{} { return v }
+func (v *DbBalancePage) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *DbBalancePage) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%sbalances", name), (*_XdrVec_65536_DbNativeTokenBalance)(&v.Balances))
+	x.Marshal(x.Sprintf("%sremaining", name), XDR_uint64(&v.Remaining))
+}
+func XDR_DbBalancePage(v *DbBalancePage) *DbBalancePage { return v }
+func (_ DbBalancePageResult) XdrValidTags() map[int32]bool {
+	return nil
+}
+func (u *DbBalancePageResult) Page() *DbBalancePage {
+	switch u.Result {
+	case DbSchedResultOK:
+		if v, ok := u._u.(*DbBalancePage); ok {
+			return v
+		} else {
+			var zero DbBalancePage
+			u._u = &zero
+			return &zero
+		}
+	default:
+		XdrPanic("DbBalancePageResult.Page accessed when Result == %v", u.Result)
+		return nil
+	}
+}
+func (u DbBalancePageResult) XdrValid() bool {
+	return true
+}
+func (u *DbBalancePageResult) XdrUnionTag() XdrNum32 {
+	return XDR_DbSchedResult(&u.Result)
+}
+func (u *DbBalancePageResult) XdrUnionTagName() string {
+	return "Result"
+}
+func (u *DbBalancePageResult) XdrUnionBody() XdrType {
+	switch u.Result {
+	case DbSchedResultOK:
+		return XDR_DbBalancePage(u.Page())
+	default:
+		return nil
+	}
+}
+func (u *DbBalancePageResult) XdrUnionBodyName() string {
+	switch u.Result {
+	case DbSchedResultOK:
+		return "Page"
+	default:
+		return ""
+	}
+}
+type XdrType_DbBalancePageResult = *DbBalancePageResult
+func (v *DbBalancePageResult) XdrPointer() interface{} { return v }
+func (DbBalancePageResult) XdrTypeName() string { return "DbBalancePageResult" }
+func (v DbBalancePageResult) XdrValue() interface{} { return v }
+func (v *DbBalancePageResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (u *DbBalancePageResult) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	XDR_DbSchedResult(&u.Result).XdrMarshal(x, x.Sprintf("%sresult", name))
+	switch u.Result {
+	case DbSchedResultOK:
+		x.Marshal(x.Sprintf("%spage", name), XDR_DbBalancePage(u.Page()))
+		return
+	default:
+		return
+	}
+}
+func XDR_DbBalancePageResult(v *DbBalancePageResult) *DbBalancePageResult { return v}
 type _XdrVec_unbounded_AddressAuthData []AddressAuthData
 func (_XdrVec_unbounded_AddressAuthData) XdrBound() uint32 {
 	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
@@ -11902,6 +12068,73 @@ func (p *xdrSrvProc_Dbsched_get_tip) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Dbsched_get_tip{} // XXX
 
+type xdrProcArg_Dbsched_get_balance_page struct {
+	a1 *BlockHeight
+	a2 *uint64
+}
+func (v *xdrProcArg_Dbsched_get_balance_page) XdrPointer() interface{} { return v }
+func (xdrProcArg_Dbsched_get_balance_page) XdrTypeName() string { return "xdrProcArg_Dbsched_get_balance_page" }
+func (v xdrProcArg_Dbsched_get_balance_page) XdrValue() interface{} { return v }
+func (v *xdrProcArg_Dbsched_get_balance_page) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *xdrProcArg_Dbsched_get_balance_page) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	if v.a1 == nil { v.a1 = new(BlockHeight) }
+	XDR_BlockHeight(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
+	if v.a2 == nil { v.a2 = new(uint64) }
+	XDR_uint64(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+}
+func XDR_xdrProcArg_Dbsched_get_balance_page(v *xdrProcArg_Dbsched_get_balance_page) *xdrProcArg_Dbsched_get_balance_page { return v }
+var _ XdrType = &xdrProcArg_Dbsched_get_balance_page{} // XXX
+
+type xdrProc_Dbsched_get_balance_page struct {
+	Arg *xdrProcArg_Dbsched_get_balance_page
+	Res *DbBalancePageResult
+}
+func (xdrProc_Dbsched_get_balance_page) Prog() uint32 { return 2290646759 }
+func (xdrProc_Dbsched_get_balance_page) Vers() uint32 { return 1 }
+func (xdrProc_Dbsched_get_balance_page) Proc() uint32 { return 11 }
+func (xdrProc_Dbsched_get_balance_page) ProgName() string { return "DbSched" }
+func (xdrProc_Dbsched_get_balance_page) VersName() string { return "DbSched1" }
+func (xdrProc_Dbsched_get_balance_page) ProcName() string { return "dbsched_get_balance_page" }
+func (p *xdrProc_Dbsched_get_balance_page) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(xdrProcArg_Dbsched_get_balance_page)
+	}
+	return XDR_xdrProcArg_Dbsched_get_balance_page(p.Arg)
+}
+func (p *xdrProc_Dbsched_get_balance_page) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(DbBalancePageResult)
+	}
+	return XDR_DbBalancePageResult(p.Res)
+}
+var _ XdrProc = &xdrProc_Dbsched_get_balance_page{} // XXX
+
+type xdrSrvProc_Dbsched_get_balance_page struct {
+	xdrProc_Dbsched_get_balance_page
+	Srv DbSched1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Dbsched_get_balance_page) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) DbSched1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Dbsched_get_balance_page) Do() {
+	r, err := p.Srv.Dbsched_get_balance_page(p.Ctx, *p.Arg.a1, *p.Arg.a2)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Dbsched_get_balance_page{} // XXX
+
 func init() {
 	XdrCatalog[2290646759<<32|1] = func(p uint32) XdrProc {
 		switch(p) {
@@ -11925,6 +12158,8 @@ func init() {
 			return &xdrProc_Dbsched_load_genesis_configuration{}
 		case 10:
 			return &xdrProc_Dbsched_get_tip{}
+		case 11:
+			return &xdrProc_Dbsched_get_balance_page{}
 		}
 		return nil
 	}
@@ -11959,6 +12194,8 @@ func (s DbSched1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Dbsched_load_genesis_configuration{ Srv: s.Srv }
 	case 10:  // dbsched_get_tip
 		return &xdrSrvProc_Dbsched_get_tip{ Srv: s.Srv }
+	case 11:  // dbsched_get_balance_page
+		return &xdrSrvProc_Dbsched_get_balance_page{ Srv: s.Srv }
 	default:
 		return nil
 	}
@@ -12056,6 +12293,16 @@ func (c DbSched1_Client) Dbsched_load_genesis_configuration(ctx context.Context,
 }
 func (c DbSched1_Client) Dbsched_get_tip(ctx context.Context, ) (r DbTipResult, _ error) {
 	var proc xdrProc_Dbsched_get_tip
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c DbSched1_Client) Dbsched_get_balance_page(ctx context.Context, a1 BlockHeight, a2 uint64) (r DbBalancePageResult, _ error) {
+	var proc xdrProc_Dbsched_get_balance_page
+	proc.GetArg()
+	proc.Arg.a1 = &a1
+	proc.Arg.a2 = &a2
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
