@@ -1205,7 +1205,37 @@ const (
 	DbSchedResultOK DbSchedResult = 0
 	DbSchedResultError DbSchedResult = 1
 	DbSchedResultInvalidParentId DbSchedResult = 2
+	// Reserved for the retired native-token age RPCs.
+	DbSchedResultUnfunded DbSchedResult = 3
 )
+
+const KNativeTokenAgeGroupToSchedule = 0
+
+const KNativeTokenAgeGroupAlreadyScheduled = 1
+
+const KNativeTokenAgeGroupReceived = 2
+
+const KNativeTokenAgeNumGroups = 3
+
+type NativeTokenAge struct {
+	Address ContractAddress
+	Num_native_tokens [KNativeTokenAgeNumGroups]Uint128_xdr
+	Average_ages [KNativeTokenAgeNumGroups]BlockHeight
+}
+
+type NativeTokenAgeBatch = []NativeTokenAge
+
+type NativeTokenAgeResult struct {
+	// The union discriminant Result selects among the following arms:
+	//   DbSchedResultOK:
+	//      Native_token_age() *NativeTokenAge
+	//   default:
+	//      void
+	Result DbSchedResult
+	_u interface{}
+}
+
+type NativeTokenAgeResults = []NativeTokenAgeResult
 
 type DbNativeTokenBalance struct {
 	Address ContractAddress
@@ -1274,6 +1304,8 @@ type DbTipResult struct {
 type DbSched1 interface {
 	Dbsched_null(context.Context, ) error
 	Dbsched_get_address_auth_data(context.Context, BlockID, ContractAddressBatch) (DbAddressAuthDataBatchResult, error)
+	Dbsched_get_native_token_ages(context.Context, ContractAddressBatch) (NativeTokenAgeResults, error)
+	Dbsched_write_native_token_ages(context.Context, NativeTokenAgeBatch) (DbSchedResult, error)
 	Dbsched_create_snapshot(context.Context, BlockID, BlockID, BlockExecutionMode) (DbSchedResult, error)
 	Dbsched_commit_snapshot(context.Context, BlockID, ConsensusValue) (DbBlockResult, error)
 	Dbsched_close_snapshot(context.Context, BlockID) (DbBlockResult, error)
@@ -10774,11 +10806,13 @@ var _XdrNames_DbSchedResult = map[int32]string{
 	int32(DbSchedResultOK): "DbSchedResultOK",
 	int32(DbSchedResultError): "DbSchedResultError",
 	int32(DbSchedResultInvalidParentId): "DbSchedResultInvalidParentId",
+	int32(DbSchedResultUnfunded): "DbSchedResultUnfunded",
 }
 var _XdrValues_DbSchedResult = map[string]int32{
 	"DbSchedResultOK": int32(DbSchedResultOK),
 	"DbSchedResultError": int32(DbSchedResultError),
 	"DbSchedResultInvalidParentId": int32(DbSchedResultInvalidParentId),
+	"DbSchedResultUnfunded": int32(DbSchedResultUnfunded),
 }
 func (DbSchedResult) XdrEnumNames() map[int32]string {
 	return _XdrNames_DbSchedResult
@@ -10814,6 +10848,236 @@ func (v DbSchedResult) XdrValue() interface{} { return v }
 func (v *DbSchedResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
 type XdrType_DbSchedResult = *DbSchedResult
 func XDR_DbSchedResult(v *DbSchedResult) *DbSchedResult { return v }
+type _XdrArray_3_Uint128_xdr [3]Uint128_xdr
+func (_XdrArray_3_Uint128_xdr) XdrArraySize() uint32 {
+	const bound uint32 = 3 // Force error if not const or doesn't fit
+	return bound
+}
+func (v *_XdrArray_3_Uint128_xdr) XdrRecurse(x XDR, name string) {
+	for i := 0; i < len(*v); i++ {
+		XDR_Uint128_xdr(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+}
+func (v *_XdrArray_3_Uint128_xdr) XdrPointer() interface{} { return (*[3]Uint128_xdr)(v) }
+func (_XdrArray_3_Uint128_xdr) XdrTypeName() string { return "Uint128_xdr[]" }
+func (v *_XdrArray_3_Uint128_xdr) XdrValue() interface{} { return v[:] }
+func (v *_XdrArray_3_Uint128_xdr) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type _XdrArray_3_BlockHeight [3]BlockHeight
+func (_XdrArray_3_BlockHeight) XdrArraySize() uint32 {
+	const bound uint32 = 3 // Force error if not const or doesn't fit
+	return bound
+}
+func (v *_XdrArray_3_BlockHeight) XdrRecurse(x XDR, name string) {
+	for i := 0; i < len(*v); i++ {
+		XDR_BlockHeight(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+}
+func (v *_XdrArray_3_BlockHeight) XdrPointer() interface{} { return (*[3]BlockHeight)(v) }
+func (_XdrArray_3_BlockHeight) XdrTypeName() string { return "BlockHeight[]" }
+func (v *_XdrArray_3_BlockHeight) XdrValue() interface{} { return v[:] }
+func (v *_XdrArray_3_BlockHeight) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_NativeTokenAge = *NativeTokenAge
+func (v *NativeTokenAge) XdrPointer() interface{} { return v }
+func (NativeTokenAge) XdrTypeName() string { return "NativeTokenAge" }
+func (v NativeTokenAge) XdrValue() interface{} { return v }
+func (v *NativeTokenAge) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *NativeTokenAge) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%saddress", name), XDR_ContractAddress(&v.Address))
+	x.Marshal(x.Sprintf("%snum_native_tokens", name), (*_XdrArray_3_Uint128_xdr)(&v.Num_native_tokens))
+	x.Marshal(x.Sprintf("%saverage_ages", name), (*_XdrArray_3_BlockHeight)(&v.Average_ages))
+}
+func XDR_NativeTokenAge(v *NativeTokenAge) *NativeTokenAge { return v }
+type _XdrVec_unbounded_NativeTokenAge []NativeTokenAge
+func (_XdrVec_unbounded_NativeTokenAge) XdrBound() uint32 {
+	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_unbounded_NativeTokenAge) XdrCheckLen(length uint32) {
+	if length > uint32(4294967295) {
+		XdrPanic("_XdrVec_unbounded_NativeTokenAge length %d exceeds bound 4294967295", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_unbounded_NativeTokenAge length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_unbounded_NativeTokenAge) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_unbounded_NativeTokenAge) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(4294967295); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]NativeTokenAge, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_unbounded_NativeTokenAge) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_NativeTokenAge(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_unbounded_NativeTokenAge) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_unbounded_NativeTokenAge) XdrTypeName() string { return "NativeTokenAge<>" }
+func (v *_XdrVec_unbounded_NativeTokenAge) XdrPointer() interface{} { return (*[]NativeTokenAge)(v) }
+func (v _XdrVec_unbounded_NativeTokenAge) XdrValue() interface{} { return ([]NativeTokenAge)(v) }
+func (v *_XdrVec_unbounded_NativeTokenAge) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_NativeTokenAgeBatch struct {
+	*_XdrVec_unbounded_NativeTokenAge
+}
+func XDR_NativeTokenAgeBatch(v *NativeTokenAgeBatch) XdrType_NativeTokenAgeBatch {
+	return XdrType_NativeTokenAgeBatch{(*_XdrVec_unbounded_NativeTokenAge)(v)}
+}
+func (XdrType_NativeTokenAgeBatch) XdrTypeName() string { return "NativeTokenAgeBatch" }
+func (v XdrType_NativeTokenAgeBatch) XdrUnwrap() XdrType { return v._XdrVec_unbounded_NativeTokenAge }
+func (_ NativeTokenAgeResult) XdrValidTags() map[int32]bool {
+	return nil
+}
+func (u *NativeTokenAgeResult) Native_token_age() *NativeTokenAge {
+	switch u.Result {
+	case DbSchedResultOK:
+		if v, ok := u._u.(*NativeTokenAge); ok {
+			return v
+		} else {
+			var zero NativeTokenAge
+			u._u = &zero
+			return &zero
+		}
+	default:
+		XdrPanic("NativeTokenAgeResult.Native_token_age accessed when Result == %v", u.Result)
+		return nil
+	}
+}
+func (u NativeTokenAgeResult) XdrValid() bool {
+	return true
+}
+func (u *NativeTokenAgeResult) XdrUnionTag() XdrNum32 {
+	return XDR_DbSchedResult(&u.Result)
+}
+func (u *NativeTokenAgeResult) XdrUnionTagName() string {
+	return "Result"
+}
+func (u *NativeTokenAgeResult) XdrUnionBody() XdrType {
+	switch u.Result {
+	case DbSchedResultOK:
+		return XDR_NativeTokenAge(u.Native_token_age())
+	default:
+		return nil
+	}
+}
+func (u *NativeTokenAgeResult) XdrUnionBodyName() string {
+	switch u.Result {
+	case DbSchedResultOK:
+		return "Native_token_age"
+	default:
+		return ""
+	}
+}
+type XdrType_NativeTokenAgeResult = *NativeTokenAgeResult
+func (v *NativeTokenAgeResult) XdrPointer() interface{} { return v }
+func (NativeTokenAgeResult) XdrTypeName() string { return "NativeTokenAgeResult" }
+func (v NativeTokenAgeResult) XdrValue() interface{} { return v }
+func (v *NativeTokenAgeResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (u *NativeTokenAgeResult) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	XDR_DbSchedResult(&u.Result).XdrMarshal(x, x.Sprintf("%sresult", name))
+	switch u.Result {
+	case DbSchedResultOK:
+		x.Marshal(x.Sprintf("%snative_token_age", name), XDR_NativeTokenAge(u.Native_token_age()))
+		return
+	default:
+		return
+	}
+}
+func XDR_NativeTokenAgeResult(v *NativeTokenAgeResult) *NativeTokenAgeResult { return v}
+type _XdrVec_unbounded_NativeTokenAgeResult []NativeTokenAgeResult
+func (_XdrVec_unbounded_NativeTokenAgeResult) XdrBound() uint32 {
+	const bound uint32 = 4294967295 // Force error if not const or doesn't fit
+	return bound
+}
+func (_XdrVec_unbounded_NativeTokenAgeResult) XdrCheckLen(length uint32) {
+	if length > uint32(4294967295) {
+		XdrPanic("_XdrVec_unbounded_NativeTokenAgeResult length %d exceeds bound 4294967295", length)
+	} else if int(length) < 0 {
+		XdrPanic("_XdrVec_unbounded_NativeTokenAgeResult length %d exceeds max int", length)
+	}
+}
+func (v _XdrVec_unbounded_NativeTokenAgeResult) GetVecLen() uint32 { return uint32(len(v)) }
+func (v *_XdrVec_unbounded_NativeTokenAgeResult) SetVecLen(length uint32) {
+	v.XdrCheckLen(length)
+	if int(length) <= cap(*v) {
+		if int(length) != len(*v) {
+			*v = (*v)[:int(length)]
+		}
+		return
+	}
+	newcap := 2*cap(*v)
+	if newcap < int(length) { // also catches overflow where 2*cap < 0
+		newcap = int(length)
+	} else if bound := uint(4294967295); uint(newcap) > bound {
+		if int(bound) < 0 {
+			bound = ^uint(0) >> 1
+		}
+		newcap = int(bound)
+	}
+	nv := make([]NativeTokenAgeResult, int(length), newcap)
+	copy(nv, *v)
+	*v = nv
+}
+func (v *_XdrVec_unbounded_NativeTokenAgeResult) XdrMarshalN(x XDR, name string, n uint32) {
+	v.XdrCheckLen(n)
+	for i := 0; i < int(n); i++ {
+		if (i >= len(*v)) {
+			v.SetVecLen(uint32(i+1))
+		}
+		XDR_NativeTokenAgeResult(&(*v)[i]).XdrMarshal(x, x.Sprintf("%s[%d]", name, i))
+	}
+	if int(n) < len(*v) {
+		*v = (*v)[:int(n)]
+	}
+}
+func (v *_XdrVec_unbounded_NativeTokenAgeResult) XdrRecurse(x XDR, name string) {
+	size := XdrSize{ Size: uint32(len(*v)), Bound: 4294967295 }
+	x.Marshal(name, &size)
+	v.XdrMarshalN(x, name, size.Size)
+}
+func (_XdrVec_unbounded_NativeTokenAgeResult) XdrTypeName() string { return "NativeTokenAgeResult<>" }
+func (v *_XdrVec_unbounded_NativeTokenAgeResult) XdrPointer() interface{} { return (*[]NativeTokenAgeResult)(v) }
+func (v _XdrVec_unbounded_NativeTokenAgeResult) XdrValue() interface{} { return ([]NativeTokenAgeResult)(v) }
+func (v *_XdrVec_unbounded_NativeTokenAgeResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+type XdrType_NativeTokenAgeResults struct {
+	*_XdrVec_unbounded_NativeTokenAgeResult
+}
+func XDR_NativeTokenAgeResults(v *NativeTokenAgeResults) XdrType_NativeTokenAgeResults {
+	return XdrType_NativeTokenAgeResults{(*_XdrVec_unbounded_NativeTokenAgeResult)(v)}
+}
+func (XdrType_NativeTokenAgeResults) XdrTypeName() string { return "NativeTokenAgeResults" }
+func (v XdrType_NativeTokenAgeResults) XdrUnwrap() XdrType { return v._XdrVec_unbounded_NativeTokenAgeResult }
 type XdrType_DbNativeTokenBalance = *DbNativeTokenBalance
 func (v *DbNativeTokenBalance) XdrPointer() interface{} { return v }
 func (DbNativeTokenBalance) XdrTypeName() string { return "DbNativeTokenBalance" }
@@ -11365,6 +11629,100 @@ func (p *xdrSrvProc_Dbsched_get_address_auth_data) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Dbsched_get_address_auth_data{} // XXX
 
+type xdrProc_Dbsched_get_native_token_ages struct {
+	Arg *ContractAddressBatch
+	Res *NativeTokenAgeResults
+}
+func (xdrProc_Dbsched_get_native_token_ages) Prog() uint32 { return 2290646759 }
+func (xdrProc_Dbsched_get_native_token_ages) Vers() uint32 { return 1 }
+func (xdrProc_Dbsched_get_native_token_ages) Proc() uint32 { return 2 }
+func (xdrProc_Dbsched_get_native_token_ages) ProgName() string { return "DbSched" }
+func (xdrProc_Dbsched_get_native_token_ages) VersName() string { return "DbSched1" }
+func (xdrProc_Dbsched_get_native_token_ages) ProcName() string { return "dbsched_get_native_token_ages" }
+func (p *xdrProc_Dbsched_get_native_token_ages) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(ContractAddressBatch)
+	}
+	return XDR_ContractAddressBatch(p.Arg)
+}
+func (p *xdrProc_Dbsched_get_native_token_ages) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(NativeTokenAgeResults)
+	}
+	return XDR_NativeTokenAgeResults(p.Res)
+}
+var _ XdrProc = &xdrProc_Dbsched_get_native_token_ages{} // XXX
+
+type xdrSrvProc_Dbsched_get_native_token_ages struct {
+	xdrProc_Dbsched_get_native_token_ages
+	Srv DbSched1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Dbsched_get_native_token_ages) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) DbSched1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Dbsched_get_native_token_ages) Do() {
+	r, err := p.Srv.Dbsched_get_native_token_ages(p.Ctx, *p.Arg)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Dbsched_get_native_token_ages{} // XXX
+
+type xdrProc_Dbsched_write_native_token_ages struct {
+	Arg *NativeTokenAgeBatch
+	Res *DbSchedResult
+}
+func (xdrProc_Dbsched_write_native_token_ages) Prog() uint32 { return 2290646759 }
+func (xdrProc_Dbsched_write_native_token_ages) Vers() uint32 { return 1 }
+func (xdrProc_Dbsched_write_native_token_ages) Proc() uint32 { return 3 }
+func (xdrProc_Dbsched_write_native_token_ages) ProgName() string { return "DbSched" }
+func (xdrProc_Dbsched_write_native_token_ages) VersName() string { return "DbSched1" }
+func (xdrProc_Dbsched_write_native_token_ages) ProcName() string { return "dbsched_write_native_token_ages" }
+func (p *xdrProc_Dbsched_write_native_token_ages) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(NativeTokenAgeBatch)
+	}
+	return XDR_NativeTokenAgeBatch(p.Arg)
+}
+func (p *xdrProc_Dbsched_write_native_token_ages) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(DbSchedResult)
+	}
+	return XDR_DbSchedResult(p.Res)
+}
+var _ XdrProc = &xdrProc_Dbsched_write_native_token_ages{} // XXX
+
+type xdrSrvProc_Dbsched_write_native_token_ages struct {
+	xdrProc_Dbsched_write_native_token_ages
+	Srv DbSched1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Dbsched_write_native_token_ages) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) DbSched1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Dbsched_write_native_token_ages) Do() {
+	r, err := p.Srv.Dbsched_write_native_token_ages(p.Ctx, *p.Arg)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Dbsched_write_native_token_ages{} // XXX
+
 type xdrProcArg_Dbsched_create_snapshot struct {
 	a1 *BlockID
 	a2 *BlockID
@@ -11784,6 +12142,10 @@ func init() {
 			return &xdrProc_Dbsched_null{}
 		case 1:
 			return &xdrProc_Dbsched_get_address_auth_data{}
+		case 2:
+			return &xdrProc_Dbsched_get_native_token_ages{}
+		case 3:
+			return &xdrProc_Dbsched_write_native_token_ages{}
 		case 5:
 			return &xdrProc_Dbsched_create_snapshot{}
 		case 6:
@@ -11816,6 +12178,10 @@ func (s DbSched1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Dbsched_null{ Srv: s.Srv }
 	case 1:  // dbsched_get_address_auth_data
 		return &xdrSrvProc_Dbsched_get_address_auth_data{ Srv: s.Srv }
+	case 2:  // dbsched_get_native_token_ages
+		return &xdrSrvProc_Dbsched_get_native_token_ages{ Srv: s.Srv }
+	case 3:  // dbsched_write_native_token_ages
+		return &xdrSrvProc_Dbsched_write_native_token_ages{ Srv: s.Srv }
 	case 5:  // dbsched_create_snapshot
 		return &xdrSrvProc_Dbsched_create_snapshot{ Srv: s.Srv }
 	case 6:  // dbsched_commit_snapshot
@@ -11857,6 +12223,22 @@ func (c DbSched1_Client) Dbsched_get_address_auth_data(ctx context.Context, a1 B
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c DbSched1_Client) Dbsched_get_native_token_ages(ctx context.Context, a1 ContractAddressBatch) (r NativeTokenAgeResults, _ error) {
+	var proc xdrProc_Dbsched_get_native_token_ages
+	proc.Arg = &a1
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c DbSched1_Client) Dbsched_write_native_token_ages(ctx context.Context, a1 NativeTokenAgeBatch) (r DbSchedResult, _ error) {
+	var proc xdrProc_Dbsched_write_native_token_ages
+	proc.Arg = &a1
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
