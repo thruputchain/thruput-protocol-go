@@ -208,9 +208,18 @@ const (
 
 type AuthErrorCodeBatch = []AuthErrorCode
 
+// Local block IDs identify the path from the committed tip (exclusive)
+// through the snapshot that the proposed block extends (inclusive).
+type SnapshotAuthParent struct {
+	Tip BlockID
+	Parent BlockID
+	Tip_height BlockHeight
+}
+
 type AuthMempool1 interface {
 	Authmempool_verify_transactions(context.Context, BlockHeight, SignedTransactionBatch) (AuthErrorCodeBatch, error)
 	Authmempool_verify_batch(context.Context, BlockHeight, SignedTransactionBatch) (AuthErrorCode, error)
+	Authmempool_verify_snapshot_transactions(context.Context, SnapshotAuthParent, SignedTransactionBatch) (AuthErrorCodeBatch, error)
 }
 
 type KeyChange struct {
@@ -245,6 +254,8 @@ type KeyChangeChunk struct {
 
 type AuthDB1 interface {
 	Authdb_forward_key_changes_chunk(context.Context, KeyChangeChunk) error
+	Authdb_stage_snapshot_auth(context.Context, BlockID, BlockID, KeyChangeChunk) (bool, error)
+	Authdb_discard_snapshot_auth(context.Context, BlockID, BlockHeight) error
 }
 
 type DBAuthError int32
@@ -1265,6 +1276,12 @@ type DbBlockResult struct {
 	_u interface{}
 }
 
+type SnapshotCloseResult struct {
+	Closed DbBlockResult
+	// Accounts whose authorization changed in this block alone.
+	Accounts ContractAddressBatch
+}
+
 type DbShardResult int32
 const (
 	ShardOK DbShardResult = 0
@@ -1291,6 +1308,7 @@ type DbSched1 interface {
 	Dbsched_abandon_snapshot(context.Context, BlockID) (DbSchedResult, error)
 	Dbsched_load_genesis_configuration(context.Context, GenesisConfiguration, ConsensusValue) (DbSchedResult, error)
 	Dbsched_get_tip(context.Context, ) (DbTipResult, error)
+	Dbsched_close_snapshot_with_auth(context.Context, BlockID) (SnapshotCloseResult, error)
 }
 
 type Debug1 interface {
@@ -5271,6 +5289,20 @@ func XDR_AuthErrorCodeBatch(v *AuthErrorCodeBatch) XdrType_AuthErrorCodeBatch {
 }
 func (XdrType_AuthErrorCodeBatch) XdrTypeName() string { return "AuthErrorCodeBatch" }
 func (v XdrType_AuthErrorCodeBatch) XdrUnwrap() XdrType { return v._XdrVec_unbounded_AuthErrorCode }
+type XdrType_SnapshotAuthParent = *SnapshotAuthParent
+func (v *SnapshotAuthParent) XdrPointer() interface{} { return v }
+func (SnapshotAuthParent) XdrTypeName() string { return "SnapshotAuthParent" }
+func (v SnapshotAuthParent) XdrValue() interface{} { return v }
+func (v *SnapshotAuthParent) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *SnapshotAuthParent) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%stip", name), XDR_BlockID(&v.Tip))
+	x.Marshal(x.Sprintf("%sparent", name), XDR_BlockID(&v.Parent))
+	x.Marshal(x.Sprintf("%stip_height", name), XDR_BlockHeight(&v.Tip_height))
+}
+func XDR_SnapshotAuthParent(v *SnapshotAuthParent) *SnapshotAuthParent { return v }
 
 type xdrProcArg_Authmempool_verify_transactions struct {
 	a1 *BlockHeight
@@ -5406,6 +5438,73 @@ func (p *xdrSrvProc_Authmempool_verify_batch) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Authmempool_verify_batch{} // XXX
 
+type xdrProcArg_Authmempool_verify_snapshot_transactions struct {
+	a1 *SnapshotAuthParent
+	a2 *SignedTransactionBatch
+}
+func (v *xdrProcArg_Authmempool_verify_snapshot_transactions) XdrPointer() interface{} { return v }
+func (xdrProcArg_Authmempool_verify_snapshot_transactions) XdrTypeName() string { return "xdrProcArg_Authmempool_verify_snapshot_transactions" }
+func (v xdrProcArg_Authmempool_verify_snapshot_transactions) XdrValue() interface{} { return v }
+func (v *xdrProcArg_Authmempool_verify_snapshot_transactions) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *xdrProcArg_Authmempool_verify_snapshot_transactions) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	if v.a1 == nil { v.a1 = new(SnapshotAuthParent) }
+	XDR_SnapshotAuthParent(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
+	if v.a2 == nil { v.a2 = new(SignedTransactionBatch) }
+	XDR_SignedTransactionBatch(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+}
+func XDR_xdrProcArg_Authmempool_verify_snapshot_transactions(v *xdrProcArg_Authmempool_verify_snapshot_transactions) *xdrProcArg_Authmempool_verify_snapshot_transactions { return v }
+var _ XdrType = &xdrProcArg_Authmempool_verify_snapshot_transactions{} // XXX
+
+type xdrProc_Authmempool_verify_snapshot_transactions struct {
+	Arg *xdrProcArg_Authmempool_verify_snapshot_transactions
+	Res *AuthErrorCodeBatch
+}
+func (xdrProc_Authmempool_verify_snapshot_transactions) Prog() uint32 { return 2326297255 }
+func (xdrProc_Authmempool_verify_snapshot_transactions) Vers() uint32 { return 1 }
+func (xdrProc_Authmempool_verify_snapshot_transactions) Proc() uint32 { return 4 }
+func (xdrProc_Authmempool_verify_snapshot_transactions) ProgName() string { return "AuthMempool" }
+func (xdrProc_Authmempool_verify_snapshot_transactions) VersName() string { return "AuthMempool1" }
+func (xdrProc_Authmempool_verify_snapshot_transactions) ProcName() string { return "authmempool_verify_snapshot_transactions" }
+func (p *xdrProc_Authmempool_verify_snapshot_transactions) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(xdrProcArg_Authmempool_verify_snapshot_transactions)
+	}
+	return XDR_xdrProcArg_Authmempool_verify_snapshot_transactions(p.Arg)
+}
+func (p *xdrProc_Authmempool_verify_snapshot_transactions) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(AuthErrorCodeBatch)
+	}
+	return XDR_AuthErrorCodeBatch(p.Res)
+}
+var _ XdrProc = &xdrProc_Authmempool_verify_snapshot_transactions{} // XXX
+
+type xdrSrvProc_Authmempool_verify_snapshot_transactions struct {
+	xdrProc_Authmempool_verify_snapshot_transactions
+	Srv AuthMempool1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Authmempool_verify_snapshot_transactions) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) AuthMempool1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Authmempool_verify_snapshot_transactions) Do() {
+	r, err := p.Srv.Authmempool_verify_snapshot_transactions(p.Ctx, *p.Arg.a1, *p.Arg.a2)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Authmempool_verify_snapshot_transactions{} // XXX
+
 func init() {
 	XdrCatalog[2326297255<<32|1] = func(p uint32) XdrProc {
 		switch(p) {
@@ -5413,6 +5512,8 @@ func init() {
 			return &xdrProc_Authmempool_verify_transactions{}
 		case 3:
 			return &xdrProc_Authmempool_verify_batch{}
+		case 4:
+			return &xdrProc_Authmempool_verify_snapshot_transactions{}
 		}
 		return nil
 	}
@@ -5431,6 +5532,8 @@ func (s AuthMempool1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Authmempool_verify_transactions{ Srv: s.Srv }
 	case 3:  // authmempool_verify_batch
 		return &xdrSrvProc_Authmempool_verify_batch{ Srv: s.Srv }
+	case 4:  // authmempool_verify_snapshot_transactions
+		return &xdrSrvProc_Authmempool_verify_snapshot_transactions{ Srv: s.Srv }
 	default:
 		return nil
 	}
@@ -5458,6 +5561,16 @@ func (c AuthMempool1_Client) Authmempool_verify_transactions(ctx context.Context
 }
 func (c AuthMempool1_Client) Authmempool_verify_batch(ctx context.Context, a1 BlockHeight, a2 SignedTransactionBatch) (r AuthErrorCode, _ error) {
 	var proc xdrProc_Authmempool_verify_batch
+	proc.GetArg()
+	proc.Arg.a1 = &a1
+	proc.Arg.a2 = &a2
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c AuthMempool1_Client) Authmempool_verify_snapshot_transactions(ctx context.Context, a1 SnapshotAuthParent, a2 SignedTransactionBatch) (r AuthErrorCodeBatch, _ error) {
+	var proc xdrProc_Authmempool_verify_snapshot_transactions
 	proc.GetArg()
 	proc.Arg.a1 = &a1
 	proc.Arg.a2 = &a2
@@ -5674,11 +5787,150 @@ func (p *xdrSrvProc_Authdb_forward_key_changes_chunk) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Authdb_forward_key_changes_chunk{} // XXX
 
+type xdrProcArg_Authdb_stage_snapshot_auth struct {
+	a1 *BlockID
+	a2 *BlockID
+	a3 *KeyChangeChunk
+}
+func (v *xdrProcArg_Authdb_stage_snapshot_auth) XdrPointer() interface{} { return v }
+func (xdrProcArg_Authdb_stage_snapshot_auth) XdrTypeName() string { return "xdrProcArg_Authdb_stage_snapshot_auth" }
+func (v xdrProcArg_Authdb_stage_snapshot_auth) XdrValue() interface{} { return v }
+func (v *xdrProcArg_Authdb_stage_snapshot_auth) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *xdrProcArg_Authdb_stage_snapshot_auth) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	if v.a1 == nil { v.a1 = new(BlockID) }
+	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
+	if v.a2 == nil { v.a2 = new(BlockID) }
+	XDR_BlockID(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+	if v.a3 == nil { v.a3 = new(KeyChangeChunk) }
+	XDR_KeyChangeChunk(v.a3).XdrMarshal(x, x.Sprintf("%sa3", name))
+}
+func XDR_xdrProcArg_Authdb_stage_snapshot_auth(v *xdrProcArg_Authdb_stage_snapshot_auth) *xdrProcArg_Authdb_stage_snapshot_auth { return v }
+var _ XdrType = &xdrProcArg_Authdb_stage_snapshot_auth{} // XXX
+
+type xdrProc_Authdb_stage_snapshot_auth struct {
+	Arg *xdrProcArg_Authdb_stage_snapshot_auth
+	Res *bool
+}
+func (xdrProc_Authdb_stage_snapshot_auth) Prog() uint32 { return 2326297256 }
+func (xdrProc_Authdb_stage_snapshot_auth) Vers() uint32 { return 1 }
+func (xdrProc_Authdb_stage_snapshot_auth) Proc() uint32 { return 3 }
+func (xdrProc_Authdb_stage_snapshot_auth) ProgName() string { return "AuthDB" }
+func (xdrProc_Authdb_stage_snapshot_auth) VersName() string { return "AuthDB1" }
+func (xdrProc_Authdb_stage_snapshot_auth) ProcName() string { return "authdb_stage_snapshot_auth" }
+func (p *xdrProc_Authdb_stage_snapshot_auth) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(xdrProcArg_Authdb_stage_snapshot_auth)
+	}
+	return XDR_xdrProcArg_Authdb_stage_snapshot_auth(p.Arg)
+}
+func (p *xdrProc_Authdb_stage_snapshot_auth) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(bool)
+	}
+	return XDR_bool(p.Res)
+}
+var _ XdrProc = &xdrProc_Authdb_stage_snapshot_auth{} // XXX
+
+type xdrSrvProc_Authdb_stage_snapshot_auth struct {
+	xdrProc_Authdb_stage_snapshot_auth
+	Srv AuthDB1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Authdb_stage_snapshot_auth) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) AuthDB1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Authdb_stage_snapshot_auth) Do() {
+	r, err := p.Srv.Authdb_stage_snapshot_auth(p.Ctx, *p.Arg.a1, *p.Arg.a2, *p.Arg.a3)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Authdb_stage_snapshot_auth{} // XXX
+
+type xdrProcArg_Authdb_discard_snapshot_auth struct {
+	a1 *BlockID
+	a2 *BlockHeight
+}
+func (v *xdrProcArg_Authdb_discard_snapshot_auth) XdrPointer() interface{} { return v }
+func (xdrProcArg_Authdb_discard_snapshot_auth) XdrTypeName() string { return "xdrProcArg_Authdb_discard_snapshot_auth" }
+func (v xdrProcArg_Authdb_discard_snapshot_auth) XdrValue() interface{} { return v }
+func (v *xdrProcArg_Authdb_discard_snapshot_auth) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *xdrProcArg_Authdb_discard_snapshot_auth) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	if v.a1 == nil { v.a1 = new(BlockID) }
+	XDR_BlockID(v.a1).XdrMarshal(x, x.Sprintf("%sa1", name))
+	if v.a2 == nil { v.a2 = new(BlockHeight) }
+	XDR_BlockHeight(v.a2).XdrMarshal(x, x.Sprintf("%sa2", name))
+}
+func XDR_xdrProcArg_Authdb_discard_snapshot_auth(v *xdrProcArg_Authdb_discard_snapshot_auth) *xdrProcArg_Authdb_discard_snapshot_auth { return v }
+var _ XdrType = &xdrProcArg_Authdb_discard_snapshot_auth{} // XXX
+
+type xdrProc_Authdb_discard_snapshot_auth struct {
+	Arg *xdrProcArg_Authdb_discard_snapshot_auth
+	Res *XdrVoid
+}
+func (xdrProc_Authdb_discard_snapshot_auth) Prog() uint32 { return 2326297256 }
+func (xdrProc_Authdb_discard_snapshot_auth) Vers() uint32 { return 1 }
+func (xdrProc_Authdb_discard_snapshot_auth) Proc() uint32 { return 4 }
+func (xdrProc_Authdb_discard_snapshot_auth) ProgName() string { return "AuthDB" }
+func (xdrProc_Authdb_discard_snapshot_auth) VersName() string { return "AuthDB1" }
+func (xdrProc_Authdb_discard_snapshot_auth) ProcName() string { return "authdb_discard_snapshot_auth" }
+func (p *xdrProc_Authdb_discard_snapshot_auth) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(xdrProcArg_Authdb_discard_snapshot_auth)
+	}
+	return XDR_xdrProcArg_Authdb_discard_snapshot_auth(p.Arg)
+}
+func (p *xdrProc_Authdb_discard_snapshot_auth) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(XdrVoid)
+	}
+	return XDR_XdrVoid(p.Res)
+}
+var _ XdrProc = &xdrProc_Authdb_discard_snapshot_auth{} // XXX
+
+type xdrSrvProc_Authdb_discard_snapshot_auth struct {
+	xdrProc_Authdb_discard_snapshot_auth
+	Srv AuthDB1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Authdb_discard_snapshot_auth) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) AuthDB1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Authdb_discard_snapshot_auth) Do() {
+	err := p.Srv.Authdb_discard_snapshot_auth(p.Ctx, *p.Arg.a1, *p.Arg.a2)
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Authdb_discard_snapshot_auth{} // XXX
+
 func init() {
 	XdrCatalog[2326297256<<32|1] = func(p uint32) XdrProc {
 		switch(p) {
 		case 2:
 			return &xdrProc_Authdb_forward_key_changes_chunk{}
+		case 3:
+			return &xdrProc_Authdb_stage_snapshot_auth{}
+		case 4:
+			return &xdrProc_Authdb_discard_snapshot_auth{}
 		}
 		return nil
 	}
@@ -5695,6 +5947,10 @@ func (s AuthDB1_Server) GetProc(p uint32) XdrSrvProc {
 	switch p {
 	case 2:  // authdb_forward_key_changes_chunk
 		return &xdrSrvProc_Authdb_forward_key_changes_chunk{ Srv: s.Srv }
+	case 3:  // authdb_stage_snapshot_auth
+		return &xdrSrvProc_Authdb_stage_snapshot_auth{ Srv: s.Srv }
+	case 4:  // authdb_discard_snapshot_auth
+		return &xdrSrvProc_Authdb_discard_snapshot_auth{ Srv: s.Srv }
 	default:
 		return nil
 	}
@@ -5713,6 +5969,27 @@ func (c AuthDB1_Client) WithContext(ctx context.Context) AuthDB1 {
 func (c AuthDB1_Client) Authdb_forward_key_changes_chunk(ctx context.Context, a1 KeyChangeChunk) error {
 	var proc xdrProc_Authdb_forward_key_changes_chunk
 	proc.Arg = &a1
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return err
+	}
+	return nil
+}
+func (c AuthDB1_Client) Authdb_stage_snapshot_auth(ctx context.Context, a1 BlockID, a2 BlockID, a3 KeyChangeChunk) (r bool, _ error) {
+	var proc xdrProc_Authdb_stage_snapshot_auth
+	proc.GetArg()
+	proc.Arg.a1 = &a1
+	proc.Arg.a2 = &a2
+	proc.Arg.a3 = &a3
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c AuthDB1_Client) Authdb_discard_snapshot_auth(ctx context.Context, a1 BlockID, a2 BlockHeight) error {
+	var proc xdrProc_Authdb_discard_snapshot_auth
+	proc.GetArg()
+	proc.Arg.a1 = &a1
+	proc.Arg.a2 = &a2
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return err
 	}
@@ -11248,6 +11525,19 @@ func (u *DbBlockResult) XdrRecurse(x XDR, name string) {
 	}
 }
 func XDR_DbBlockResult(v *DbBlockResult) *DbBlockResult { return v}
+type XdrType_SnapshotCloseResult = *SnapshotCloseResult
+func (v *SnapshotCloseResult) XdrPointer() interface{} { return v }
+func (SnapshotCloseResult) XdrTypeName() string { return "SnapshotCloseResult" }
+func (v SnapshotCloseResult) XdrValue() interface{} { return v }
+func (v *SnapshotCloseResult) XdrMarshal(x XDR, name string) { x.Marshal(name, v) }
+func (v *SnapshotCloseResult) XdrRecurse(x XDR, name string) {
+	if name != "" {
+		name = x.Sprintf("%s.", name)
+	}
+	x.Marshal(x.Sprintf("%sclosed", name), XDR_DbBlockResult(&v.Closed))
+	x.Marshal(x.Sprintf("%saccounts", name), XDR_ContractAddressBatch(&v.Accounts))
+}
+func XDR_SnapshotCloseResult(v *SnapshotCloseResult) *SnapshotCloseResult { return v }
 var _XdrNames_DbShardResult = map[int32]string{
 	int32(ShardOK): "ShardOK",
 }
@@ -11902,6 +12192,53 @@ func (p *xdrSrvProc_Dbsched_get_tip) Do() {
 }
 var _ XdrSrvProc = &xdrSrvProc_Dbsched_get_tip{} // XXX
 
+type xdrProc_Dbsched_close_snapshot_with_auth struct {
+	Arg *BlockID
+	Res *SnapshotCloseResult
+}
+func (xdrProc_Dbsched_close_snapshot_with_auth) Prog() uint32 { return 2290646759 }
+func (xdrProc_Dbsched_close_snapshot_with_auth) Vers() uint32 { return 1 }
+func (xdrProc_Dbsched_close_snapshot_with_auth) Proc() uint32 { return 11 }
+func (xdrProc_Dbsched_close_snapshot_with_auth) ProgName() string { return "DbSched" }
+func (xdrProc_Dbsched_close_snapshot_with_auth) VersName() string { return "DbSched1" }
+func (xdrProc_Dbsched_close_snapshot_with_auth) ProcName() string { return "dbsched_close_snapshot_with_auth" }
+func (p *xdrProc_Dbsched_close_snapshot_with_auth) GetArg() XdrType {
+	if p.Arg == nil {
+		p.Arg = new(BlockID)
+	}
+	return XDR_BlockID(p.Arg)
+}
+func (p *xdrProc_Dbsched_close_snapshot_with_auth) GetRes() XdrType {
+	if p.Res == nil {
+		p.Res = new(SnapshotCloseResult)
+	}
+	return XDR_SnapshotCloseResult(p.Res)
+}
+var _ XdrProc = &xdrProc_Dbsched_close_snapshot_with_auth{} // XXX
+
+type xdrSrvProc_Dbsched_close_snapshot_with_auth struct {
+	xdrProc_Dbsched_close_snapshot_with_auth
+	Srv DbSched1
+	Ctx context.Context
+}
+func (p *xdrSrvProc_Dbsched_close_snapshot_with_auth) SetContext(ctx context.Context) {
+	if wc, ok := p.Srv.(interface {
+		WithContext(context.Context) DbSched1
+	}); ok {
+		p.Srv = wc.WithContext(ctx)
+	}
+	p.Ctx = ctx
+}
+func (p *xdrSrvProc_Dbsched_close_snapshot_with_auth) Do() {
+	r, err := p.Srv.Dbsched_close_snapshot_with_auth(p.Ctx, *p.Arg)
+	p.Res = &r
+
+	if err != nil {
+		panic(err)
+	}
+}
+var _ XdrSrvProc = &xdrSrvProc_Dbsched_close_snapshot_with_auth{} // XXX
+
 func init() {
 	XdrCatalog[2290646759<<32|1] = func(p uint32) XdrProc {
 		switch(p) {
@@ -11925,6 +12262,8 @@ func init() {
 			return &xdrProc_Dbsched_load_genesis_configuration{}
 		case 10:
 			return &xdrProc_Dbsched_get_tip{}
+		case 11:
+			return &xdrProc_Dbsched_close_snapshot_with_auth{}
 		}
 		return nil
 	}
@@ -11959,6 +12298,8 @@ func (s DbSched1_Server) GetProc(p uint32) XdrSrvProc {
 		return &xdrSrvProc_Dbsched_load_genesis_configuration{ Srv: s.Srv }
 	case 10:  // dbsched_get_tip
 		return &xdrSrvProc_Dbsched_get_tip{ Srv: s.Srv }
+	case 11:  // dbsched_close_snapshot_with_auth
+		return &xdrSrvProc_Dbsched_close_snapshot_with_auth{ Srv: s.Srv }
 	default:
 		return nil
 	}
@@ -12056,6 +12397,14 @@ func (c DbSched1_Client) Dbsched_load_genesis_configuration(ctx context.Context,
 }
 func (c DbSched1_Client) Dbsched_get_tip(ctx context.Context, ) (r DbTipResult, _ error) {
 	var proc xdrProc_Dbsched_get_tip
+	if err := c.Send.SendCall(ctx, &proc); err != nil {
+		return r, err
+	}
+	return *proc.Res, nil
+}
+func (c DbSched1_Client) Dbsched_close_snapshot_with_auth(ctx context.Context, a1 BlockID) (r SnapshotCloseResult, _ error) {
+	var proc xdrProc_Dbsched_close_snapshot_with_auth
+	proc.Arg = &a1
 	if err := c.Send.SendCall(ctx, &proc); err != nil {
 		return r, err
 	}
